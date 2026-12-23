@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doodle Cat</title>
+<style>
+  :root { --ink:#2b2b2b; --paper:#fffdf6; --accent:#ff8fab; --bg:#f3efe4; --panel:#ffffff; --sepc:#ddd; }
+  body.dark { --ink:#e8e3d6; --bg:#1e1f24; --panel:#2c2e35; --sepc:#555; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Comic Sans MS","Chalkboard SE","Segoe Print",cursive,sans-serif; transition:background .3s;
+         background:var(--bg); color:var(--ink); display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+  h1 { margin:16px 0 4px; font-size:2.2rem; }
+  p.sub { margin:0 0 12px; opacity:.7; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center;
+             background:var(--panel); padding:10px 14px; border:2px solid var(--ink); border-radius:14px;
+             box-shadow:4px 4px 0 var(--ink); margin-bottom:14px; max-width:95vw; }
+  button { font:inherit; color:var(--ink); padding:6px 12px; border:2px solid var(--ink); border-radius:10px; background:var(--panel);
+           cursor:pointer; box-shadow:2px 2px 0 var(--ink); transition:transform .05s; }
+  button:active { transform:translate(2px,2px); box-shadow:none; }
+  button.primary { background:var(--accent); color:#2b2b2b; }
+  button.on { background:#ffe066; color:#2b2b2b; }
+  .scroller { position:relative; overflow:auto; max-width:95vw; max-height:72vh; padding:0 8px 8px 0; }
+  #zoomVal { min-width:48px; text-align:center; }
+  .swatch { width:26px; height:26px; border-radius:50%; border:2px solid var(--ink); cursor:pointer; }
+  .swatch.on { outline:3px solid var(--accent); outline-offset:2px; }
+  .sep { width:2px; height:28px; background:var(--sepc); }
+  label { display:flex; align-items:center; gap:6px; font-size:.9rem; }
+  .stage { position:relative; }
+  #status { margin-top:22px; padding:5px 14px; background:var(--panel); border:2px solid var(--ink); border-radius:10px;
+            font-family:Consolas,"Courier New",monospace; font-size:.85rem; box-shadow:3px 3px 0 var(--ink); min-width:420px; text-align:center; }
+  #overlay { position:absolute; left:0; top:0; background:transparent; border-color:transparent; box-shadow:none; pointer-events:none; }
+  canvas { background:var(--paper); border:2px solid var(--ink); border-radius:14px; box-shadow:6px 6px 0 var(--ink);
+           touch-action:none; cursor:crosshair; display:block; }
+  #buddy { position:absolute; right:-10px; bottom:-14px; width:110px; cursor:pointer; }
+  #buddy.bounce { animation:bounce .5s; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 30%{transform:translateY(-14px) rotate(-4deg)} 60%{transform:translateY(0) rotate(3deg)} }
+  #buddy .eye { transition:transform .08s; }
+  #meow { position:absolute; right:95px; bottom:85px; background:var(--panel); color:var(--ink); z-index:5; border:2px solid var(--ink); border-radius:16px;
+          padding:8px 12px; opacity:0; transition:opacity .3s; pointer-events:none; width:max-content; max-width:280px;
+          box-shadow:3px 3px 0 var(--ink); font-size:.95rem; line-height:1.3; white-space:pre-line; }
+  #meow::after { content:""; position:absolute; right:-12px; bottom:10px; border:8px solid transparent; border-left-color:var(--ink); }
+  .textbox { position:absolute; background:rgba(255,255,255,.7); border:1px dashed var(--ink); outline:none;
+             padding:0; margin:0; min-width:60px; line-height:1; }
+  select, input[type=number] { font:inherit; color:var(--ink); border:2px solid var(--ink); border-radius:8px; padding:3px 4px; background:var(--panel); }
+  #buddy { z-index:5; }
+  footer { margin:22px 0 14px; font-size:.8rem; opacity:.6; }
+</style>
+</head>
+<body>
+  <h1>🐾 Doodle Cat</h1>
+  <p class="sub">Draw anything. The cat will judge you. Click the cat for an art review.</p>
+
+  <div class="toolbar">
+    <button class="primary" id="catBtn">✨ Doodle a cat</button>
+    <label>Your cat
+      <select id="catType">
+        <option value="tuxedo">Tux · tuxedo · sarcastic</option>
+        <option value="tabby">Grumbles · grey tabby · grumpy</option>
+        <option value="ginger">Sunny · ginger · happy</option>
+        <option value="siamese">Mochi · siamese · only speaks meow</option>
+        <option value="black">Basho · black · haiku poet</option>
+        <option value="white">Duchess · white · posh snob</option>
+        <option value="calico">Pepper · calico · sports commentator</option>
+      </select></label>
+    <span class="sep"></span>
+    <span id="tools" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button data-tool="brush" class="on" title="Brush (B)">✏️ Brush</button>
+      <button data-tool="eraser" title="Eraser (E)">🧽 Eraser</button>
+      <button data-tool="fill" title="Fill bucket (F)">🪣 Fill</button>
+      <button data-tool="line" title="Line (L)">╱ Line</button>
+      <button data-tool="arrow" title="Arrow (A)">➜ Arrow</button>
+      <button data-tool="rect" title="Rectangle (R)">▭ Rect</button>
+      <button data-tool="roundrect" title="Rounded rectangle (U)">▢ Rounded</button>
+      <button data-tool="ellipse" title="Ellipse (O)">◯ Ellipse</button>
+      <button data-tool="triangle" title="Triangle (T)">△ Triangle</button>
+      <button data-tool="text" title="Text (X)">🔤 Text</button>
+      <button data-tool="lasso" title="Free selection: draw around something, then drag to move. Delete removes, Ctrl+C / Ctrl+V copies (S)">➰ Free select</button>
+      <button data-tool="picker" title="Color picker: copy a color from the canvas (I)">💧 Pick</button>
+    </span>
+    <label><input type="checkbox" id="filled"> Filled shapes</label>
+    <span class="sep"></span>
+    <label>Font
+      <select id="font">
+        <option value="Arial">Arial</option>
+        <option value="Calibri">Calibri</option>
+        <option value="Tahoma">Tahoma</option>
+        <option value="Comic Sans">Comic Sans</option>
+        <option value="Papyrus">Papyrus</option>
+      </select></label>
+    <label>Text size <input type="number" id="fontSize" min="8" max="120" value="32" style="width:58px"></label>
+    <label><input type="checkbox" id="bold"> <b>B</b></label>
+    <label><input type="checkbox" id="italic"> <i>I</i></label>
+    <span class="sep"></span>
+    <span id="swatches"></span>
+    <label>Custom <input type="color" id="custom" value="#2b2b2b"></label>
+    <label>Brush
+      <select id="brushType">
+        <option value="pen">Pen</option>
+        <option value="marker">Marker</option>
+        <option value="pencil">Pencil</option>
+        <option value="crayon">Crayon</option>
+        <option value="spray">Spray</option>
+        <option value="calligraphy">Calligraphy</option>
+        <option value="highlighter">Highlighter</option>
+      </select></label>
+    <label>Size <input type="range" id="size" min="1" max="50" value="5"> <span id="sizeVal" style="min-width:22px">5</span></label>
+    <label>Eraser size <input type="range" id="eraserSize" min="2" max="120" value="20"> <span id="eraserVal" style="min-width:26px">20</span></label>
+    <canvas id="sizePreview" width="60" height="60" title="Actual size preview"
+      style="width:44px;height:44px;border-radius:8px;box-shadow:2px 2px 0 var(--ink);cursor:default"></canvas>
+    <span class="sep"></span>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
+    <button id="clear">Clear</button>
+    <button id="save">Save PNG</button>
+    <span class="sep"></span>
+    <button id="zoomOut" title="Zoom out (Ctrl + scroll)">−</button>
+    <span id="zoomVal">100%</span>
+    <button id="zoomIn" title="Zoom in (Ctrl + scroll)">+</button>
+    <button id="zoomFit" title="Fit to window">Fit</button>
+    <label>Canvas
+      <select id="canvasSize">
+        <option value="800x520">Small 800×520</option>
+        <option value="1200x780">Medium 1200×780</option>
+        <option value="1600x1040">Large 1600×1040</option>
+        <option value="1920x1080">HD 1920×1080</option>
+        <option value="fit">Fit window</option>
+      </select></label>
+    <button id="darkBtn" title="Dark mode">🌙</button>
+  </div>
+
+  <div class="stage">
+   <div class="scroller" id="scroller">
+    <canvas id="pad" width="800" height="520"></canvas>
+    <canvas id="overlay" width="800" height="520"></canvas>
+   </div>
+    <div id="meow">meow!</div>
+    <svg id="buddy" viewBox="0 0 120 110">
+      <defs><clipPath id="headClip"><path d="M20 45 L25 10 L48 32 Q60 28 72 32 L95 10 L100 45 Q108 90 60 98 Q12 90 20 45 Z"/></clipPath></defs>
+      <path id="catBody" fill="#fff" d="M20 45 L25 10 L48 32 Q60 28 72 32 L95 10 L100 45 Q108 90 60 98 Q12 90 20 45 Z"/>
+      <g id="catMarks" clip-path="url(#headClip)"></g>
+      <path fill="none" stroke="#2b2b2b" stroke-width="3" stroke-linejoin="round" d="M20 45 L25 10 L48 32 Q60 28 72 32 L95 10 L100 45 Q108 90 60 98 Q12 90 20 45 Z"/>
+      <g id="catEars" fill="#ff8fab"><path d="M29 22 L32 36 L42 31 Z"/><path d="M91 22 L88 36 L78 31 Z"/></g>
+      <g class="eye" id="eyeL"><circle class="pupil" cx="45" cy="58" r="6" fill="#2b2b2b"/></g>
+      <g class="eye" id="eyeR"><circle class="pupil" cx="75" cy="58" r="6" fill="#2b2b2b"/></g>
+      <path d="M56 70 L64 70 L60 75 Z" fill="#ff8fab" stroke="#2b2b2b" stroke-width="2"/>
+      <path class="catLine" id="catMouth" d="M60 75 Q55 82 50 78 M60 75 Q65 82 70 78" fill="none" stroke="#2b2b2b" stroke-width="2.5" stroke-linecap="round"/>
+      <g class="catLine" id="catExtra" fill="none" stroke="#2b2b2b" stroke-width="2.5" stroke-linecap="round"></g>
+      <g class="catLine" stroke="#2b2b2b" stroke-width="2" stroke-linecap="round">
+        <path d="M38 72 L12 68 M38 76 L14 80"/><path d="M82 72 L108 68 M82 76 L106 80"/>
+      </g>
+    </svg>
+  </div>
+
+  <div id="status"></div>
+  <footer>Made with ♥ — the cat's opinions are its own.</footer>
+
+<script>
+const cv = document.getElementById('pad'), ctx = cv.getContext('2d');
+const colors = ['#2b2b2b','#ff8fab','#ff9f1c','#ffd60a','#2ec4b6','#4d96ff','#9b5de5','#8d6e63'];
+let color = colors[0], size = 5, tool = 'brush', drawing = false, last = null, start = null, base = null;
+const history = [], redoStack = [];
+const PAPER = '#fffdf6';
+const filledBox = document.getElementById('filled');
+const customIn = document.getElementById('custom');
+
+function fill(){ ctx.fillStyle = PAPER; ctx.fillRect(0,0,cv.width,cv.height); }
+fill();
+function grab(){ return ctx.getImageData(0,0,cv.width,cv.height); }
+function snapshot(){ history.push(grab()); if(history.length>40) history.shift(); redoStack.length=0; }
+
+// tools
+const toolBtns = document.querySelectorAll('#tools button');
+function setTool(t){ if(t!=='lasso') commitSel();
+  tool=t; toolBtns.forEach(b=>b.classList.toggle('on', b.dataset.tool===t));
+  cv.style.cursor = t==='fill' ? 'cell' : t==='picker' ? 'copy' : t==='text' ? 'text' : t==='eraser' ? 'none' : 'crosshair';
+  drawOverlay(); drawSizePreview(); updateStatus(); }
+toolBtns.forEach(b=> b.onclick = ()=>setTool(b.dataset.tool));
+const keys = {b:'brush',e:'eraser',f:'fill',l:'line',r:'rect',o:'ellipse',t:'triangle',i:'picker',x:'text',s:'lasso',a:'arrow',u:'roundrect'};
+window.addEventListener('keydown', e=>{
+  if(['INPUT','SELECT'].includes(e.target.tagName)) return;
+  const k=e.key.toLowerCase(), mod=e.ctrlKey||e.metaKey;
+  if(mod && k==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
+  if(mod && k==='y'){ e.preventDefault(); redo(); return; }
+  if(mod && k==='c'){ if(sel){ e.preventDefault(); copySel(); } return; }
+  if(mod && k==='x'){ if(sel){ e.preventDefault(); copySel(); deleteSel(); } return; }
+  if(mod && k==='v'){ if(clipboard){ e.preventDefault(); pasteSel(); } return; }
+  if(mod && k==='a'){ e.preventDefault(); setTool('lasso'); selectAll(); return; }
+  if(sel && (k==='delete'||k==='backspace')){ e.preventDefault(); deleteSel(); return; }
+  if(sel && k==='escape'){ commitSel(); return; }
+  if(sel && k.startsWith('arrow')){ e.preventDefault(); const st=e.shiftKey?10:1;
+    sel.x += k==='arrowleft'?-st:k==='arrowright'?st:0; sel.y += k==='arrowup'?-st:k==='arrowdown'?st:0; drawOverlay(); return; }
+  if(mod && (k==='='||k==='+')){ e.preventDefault(); setZoom(zoom*1.25); return; }
+  if(mod && k==='-'){ e.preventDefault(); setZoom(zoom/1.25); return; }
+  if(mod && k==='0'){ e.preventDefault(); fitZoom(); return; }
+  if(!mod && keys[k]) setTool(keys[k]);
+});
+
+// colors
+const sw = document.getElementById('swatches');
+sw.style.display='flex'; sw.style.gap='6px';
+function setColor(c, el){ color=c; customIn.value=c; drawSizePreview();
+  sw.querySelectorAll('.swatch').forEach(s=>s.classList.toggle('on', s===el)); }
+colors.forEach((c,i)=>{
+  const d = document.createElement('div'); d.className='swatch'+(i===0?' on':''); d.style.background=c;
+  d.onclick = ()=>{ setColor(c,d); if(tool==='eraser'||tool==='picker') setTool('brush'); };
+  sw.appendChild(d);
+});
+customIn.oninput = e => setColor(e.target.value, null);
+
+const sizeVal=document.getElementById('sizeVal'), brushSel=document.getElementById('brushType');
+document.getElementById('size').oninput = e => { size = +e.target.value; sizeVal.textContent=size;
+  if(tool==='eraser'||tool==='lasso'||tool==='picker'||tool==='fill'||tool==='text') setTool('brush'); flashPreview(); };
+brushSel.onchange = ()=>{ if(tool!=='brush') setTool('brush'); flashPreview(); react('brushType', brushSel.value); };
+
+let eraserSize=20;
+const eraserVal=document.getElementById('eraserSize');
+eraserVal.oninput = e => { eraserSize=+e.target.value; document.getElementById('eraserVal').textContent=eraserSize;
+  if(tool!=='eraser') setTool('eraser'); flashPreview(); };
+
+// undo while a selection is floating = drop it and go back to before it was lifted
+function undo(){ if(sel){ sel=null; drawOverlay(); }
+  if(history.length){ redoStack.push(grab()); ctx.putImageData(history.pop(),0,0); react('undo'); } }
+function redo(){ commitSel(); if(redoStack.length){ history.push(grab()); ctx.putImageData(redoStack.pop(),0,0); } }
+document.getElementById('undo').onclick = undo;
+document.getElementById('redo').onclick = redo;
+document.getElementById('clear').onclick = ()=>{ sel=null; drawOverlay(); snapshot(); fill(); react('clear'); };
+document.getElementById('save').onclick = ()=>{ commitSel();
+  const a=document.createElement('a'); a.download='doodle-cat.png'; a.href=cv.toDataURL('image/png'); a.click(); react('savePng'); };
+
+// ---------- zoom ----------
+const scroller=document.getElementById('scroller'), zoomVal=document.getElementById('zoomVal');
+let zoom=1;
+function setZoom(z){
+  zoom=Math.min(4, Math.max(0.25, z));
+  [cv, document.getElementById('overlay')].forEach(c=>{ c.style.width=(cv.width*zoom)+'px'; c.style.height=(cv.height*zoom)+'px'; });
+  zoomVal.textContent=Math.round(zoom*100)+'%';
+  if(textBox) commitText();
+}
+function fitZoom(){
+  const maxW=window.innerWidth*0.95-20, maxH=window.innerHeight*0.72-20;
+  setZoom(Math.min(1, maxW/cv.width, maxH/cv.height));
+}
+document.getElementById('zoomIn').onclick = ()=>setZoom(zoom*1.25);
+document.getElementById('zoomOut').onclick = ()=>setZoom(zoom/1.25);
+document.getElementById('zoomFit').onclick = fitZoom;
+scroller.addEventListener('wheel', e=>{ if(!(e.ctrlKey||e.metaKey)) return; e.preventDefault();
+  setZoom(zoom * (e.deltaY<0 ? 1.1 : 1/1.1)); }, {passive:false});
+
+// ---------- canvas size (keeps your drawing) ----------
+const sizeSel=document.getElementById('canvasSize');
+let prevSize=sizeSel.value;
+function resizeCanvas(w,h){
+  commitSel(); if(textBox) commitText();
+  const keep=document.createElement('canvas'); keep.width=cv.width; keep.height=cv.height; keep.getContext('2d').drawImage(cv,0,0);
+  const ovc=document.getElementById('overlay');
+  cv.width=ovc.width=w; cv.height=ovc.height=h;
+  fill(); ctx.drawImage(keep,0,0);
+  history.length=0; redoStack.length=0;     // old undo steps are a different size
+  fitZoom(); drawOverlay();
+}
+sizeSel.onchange = ()=>{
+  let w,h;
+  if(sizeSel.value==='fit'){ w=Math.floor(window.innerWidth*0.95-24); h=Math.floor(window.innerHeight*0.72-24); }
+  else [w,h]=sizeSel.value.split('x').map(Number);
+  if(w<cv.width||h<cv.height){
+    if(!confirm('The new canvas is smaller, so parts of your drawing outside it will be cut off. Continue?')){
+      sizeSel.value=prevSize; return; } }
+  prevSize=sizeSel.value;
+  resizeCanvas(Math.max(200,w),Math.max(150,h)); react('resize');
+};
+
+// ---------- dark mode ----------
+const darkBtn=document.getElementById('darkBtn');
+function setDark(on){ document.body.classList.toggle('dark',on); darkBtn.textContent=on?'☀️':'🌙';
+  try{ localStorage.setItem('doodlecat-dark', on?'1':'0'); }catch(_){} }
+darkBtn.onclick = ()=>{ setDark(!document.body.classList.contains('dark')); react('dark', document.body.classList.contains('dark')); };
+try{ if(localStorage.getItem('doodlecat-dark')==='1') setDark(true); }catch(_){}
+
+// pointer handling (clientLeft/clientWidth skip the border so the pen lands exactly under the cursor)
+function pos(e){ const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left-cv.clientLeft)*cv.width/cv.clientWidth, y:(e.clientY-r.top-cv.clientTop)*cv.height/cv.clientHeight}; }
+const SHAPES = ['line','arrow','rect','roundrect','ellipse','triangle'];
+cv.addEventListener('pointerdown', e=>{
+  const p = pos(e);
+  if(tool==='lasso'){ cv.setPointerCapture(e.pointerId);
+    if(sel && insideSel(p)){ dragging={dx:p.x-sel.x, dy:p.y-sel.y}; return; }
+    commitSel(); lassoPts=[[p.x,p.y]]; drawOverlay(); return; }
+  if(tool==='picker'){ const d=ctx.getImageData(p.x|0,p.y|0,1,1).data;
+    setColor('#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join(''), null); setTool('brush'); react('picker'); return; }
+  if(tool==='text'){ e.preventDefault(); if(textBox) commitText(); else openTextBox(e, p); return; }
+  snapshot();
+  if(tool==='fill'){ floodFill(p.x|0, p.y|0, color); react('fill'); return; }
+  drawing=true; last=start=p; cv.setPointerCapture(e.pointerId);
+  if(SHAPES.includes(tool)) base = grab(); else stroke(p,p);
+});
+cv.addEventListener('pointermove', e=>{
+  const p=pos(e);
+  hover=p; previewHover=false; drawOverlay(); updateStatus();
+  if(tool==='lasso'){
+    if(dragging){ sel.x=p.x-dragging.dx; sel.y=p.y-dragging.dy; drawOverlay(); }
+    else if(lassoPts){ lassoPts.push([p.x,p.y]); drawOverlay(); }
+    else cv.style.cursor = sel && insideSel(p) ? 'move' : 'crosshair';
+    return; }
+  if(!drawing) return;
+  if(SHAPES.includes(tool)){ ctx.putImageData(base,0,0); shapeInfo=drawShape(start,p,e.shiftKey); drawOverlay(); updateStatus(); }
+  else { stroke(last,p); last=p; }
+});
+cv.addEventListener('pointerleave', ()=>{ hover=null; drawOverlay(); updateStatus(); });
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev, ()=>{
+  if(tool==='lasso'){
+    if(dragging){ dragging=null; react('move'); }
+    else if(lassoPts){ const pts=lassoPts; lassoPts=null; liftSel(pts); drawOverlay(); }
+    return; }
+  if(drawing) react(tool);
+  drawing=false; base=null; shapeInfo=null; drawOverlay(); updateStatus(); }));
+
+// ---------- overlay: eraser cursor + free selection ----------
+const ov=document.getElementById('overlay'), octx=ov.getContext('2d');
+let hover=null, sel=null, lassoPts=null, dragging=null, clipboard=null, antsOffset=0;
+function tracePath(c, pts, ox=0, oy=0){ c.beginPath(); pts.forEach(([x,y],i)=> i?c.lineTo(x+ox,y+oy):c.moveTo(x+ox,y+oy)); }
+function ants(c){ c.lineWidth=1.5; c.setLineDash([6,4]);
+  c.strokeStyle='#fff'; c.lineDashOffset=antsOffset; c.stroke();
+  c.strokeStyle='#2b2b2b'; c.lineDashOffset=antsOffset+5; c.stroke(); c.setLineDash([]); }
+function drawOverlay(){
+  octx.clearRect(0,0,ov.width,ov.height);
+  if(sel){ octx.drawImage(sel.canvas, sel.x, sel.y); tracePath(octx, sel.pts, sel.x, sel.y); octx.closePath(); ants(octx); }
+  if(lassoPts && lassoPts.length>1){ tracePath(octx, lassoPts); ants(octx); }
+  // dotted ring showing the real tool size under the pointer
+  const r=toolRadius();
+  if(hover && r){
+    octx.save(); octx.lineWidth=1.2;
+    octx.beginPath(); octx.arc(hover.x,hover.y,Math.max(r,1.5),0,Math.PI*2);
+    octx.setLineDash([4,3]); octx.strokeStyle='#2b2b2b'; octx.stroke();
+    octx.lineDashOffset=3.5; octx.strokeStyle='#fff'; octx.stroke();
+    if(previewHover || r>=8){ label(`${Math.round(r*2)}px`, hover.x, hover.y - r - 10); }
+    octx.restore();
+  }
+  // live width × height while drawing a shape
+  if(shapeInfo){ const {a,w,h}=shapeInfo;
+    const txt = (tool==='line'||tool==='arrow') ? `${Math.round(Math.hypot(w,h))}px  ${Math.round(-Math.atan2(h,w)*180/Math.PI)}°`
+                              : `${Math.abs(Math.round(w))} × ${Math.abs(Math.round(h))}`;
+    octx.save(); octx.setLineDash([5,4]); octx.lineWidth=1; octx.strokeStyle='rgba(43,43,43,.6)';
+    if(tool!=='line' && tool!=='arrow') octx.strokeRect(a.x, a.y, w, h);
+    octx.restore();
+    label(txt, a.x+w+14, a.y+h+14);
+  }
+}
+function label(txt,x,y){
+  octx.save(); octx.font='12px Consolas, "Courier New", monospace'; const tw=octx.measureText(txt).width;
+  x=Math.min(Math.max(x, tw/2+4), ov.width-tw/2-4); y=Math.min(Math.max(y,12), ov.height-8);
+  octx.fillStyle='rgba(43,43,43,.85)'; octx.beginPath(); octx.roundRect(x-tw/2-5, y-10, tw+10, 18, 5); octx.fill();
+  octx.fillStyle='#fff'; octx.textAlign='center'; octx.textBaseline='middle'; octx.fillText(txt,x,y); octx.restore();
+}
+// how big the tool actually paints (radius in canvas px)
+function toolRadius(){
+  if(tool==='eraser') return eraserSize/2;
+  if(SHAPES.includes(tool)) return size/2;
+  if(tool!=='brush') return 0;
+  return ({pen:size/2, marker:size*0.8, pencil:Math.max(1,size*0.35)/2+0.6, crayon:size/1.4,
+           spray:size*2, calligraphy:size, highlighter:size*1.25})[brushSel.value];
+}
+let shapeInfo=null, previewHover=false, previewTimer=null;
+// when a slider moves, show the ring in the middle of the canvas for a moment
+function flashPreview(){
+  drawSizePreview(); updateStatus();
+  if(hover && !previewHover) return drawOverlay();
+  hover={x:cv.width/2,y:cv.height/2}; previewHover=true; drawOverlay();
+  clearTimeout(previewTimer); previewTimer=setTimeout(()=>{ if(previewHover){ hover=null; previewHover=false; drawOverlay(); } },1200);
+}
+// small box next to the sliders: a dot at real size, in the current colour
+const sp=document.getElementById('sizePreview'), spx=sp.getContext('2d');
+function drawSizePreview(){
+  spx.fillStyle=PAPER; spx.fillRect(0,0,60,60);
+  const r=Math.min(tool==='eraser'?eraserSize/2:(toolRadius()||size/2), 28);
+  spx.beginPath(); spx.arc(30,30,Math.max(r,0.8),0,Math.PI*2);
+  if(tool==='eraser'){ spx.setLineDash([3,2]); spx.strokeStyle='#2b2b2b'; spx.lineWidth=1.5; spx.stroke(); spx.setLineDash([]); }
+  else { spx.fillStyle=color; spx.globalAlpha = brushSel.value==='highlighter'&&tool==='brush' ? .35 : 1; spx.fill(); spx.globalAlpha=1; }
+}
+const TOOL_NAMES={brush:'Brush',eraser:'Eraser',fill:'Fill',line:'Line',arrow:'Arrow',rect:'Rectangle',roundrect:'Rounded rectangle',ellipse:'Ellipse',triangle:'Triangle',
+                  text:'Text',picker:'Color picker',lasso:'Free select'};
+const statusEl=document.getElementById('status');
+function updateStatus(){
+  const parts=[`${TOOL_NAMES[tool]}${tool==='brush'?' ('+brushSel.options[brushSel.selectedIndex].text+')':''}`];
+  if(tool==='eraser') parts.push(`Size ${eraserSize}px`);
+  else if(tool==='brush'||SHAPES.includes(tool)) parts.push(`Size ${size}px` + (tool==='brush'&&toolRadius()*2!==size?` (paints ~${Math.round(toolRadius()*2)}px)`:''));
+  else if(tool==='text') parts.push(`${fontSel.value} ${fontSizeIn.value}px`);
+  if(shapeInfo) parts.push(`${Math.abs(Math.round(shapeInfo.w))} × ${Math.abs(Math.round(shapeInfo.h))}`);
+  if(sel) parts.push(`Selection ${sel.canvas.width} × ${sel.canvas.height} at ${Math.round(sel.x)}, ${Math.round(sel.y)}`);
+  parts.push(hover && !previewHover ? `Cursor ${Math.round(hover.x)}, ${Math.round(hover.y)}` : 'Cursor –');
+  statusEl.textContent=parts.join('   ·   ');
+}
+setInterval(()=>{ if(sel||lassoPts){ antsOffset=(antsOffset+1)%20; drawOverlay(); } }, 80);   // marching ants
+
+function insideSel(p){ tracePath(octx, sel.pts, sel.x, sel.y); octx.closePath(); return octx.isPointInPath(p.x,p.y); }
+function liftSel(pts){
+  if(pts.length<3) return;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  pts.forEach(([x,y])=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); });
+  x0=Math.max(0,Math.floor(x0)); y0=Math.max(0,Math.floor(y0));
+  x1=Math.min(cv.width,Math.ceil(x1)); y1=Math.min(cv.height,Math.ceil(y1));
+  const w=x1-x0, h=y1-y0; if(w<4||h<4) return;
+  snapshot();
+  const rel=pts.map(([x,y])=>[x-x0,y-y0]);
+  const fc=document.createElement('canvas'); fc.width=w; fc.height=h; const f=fc.getContext('2d');
+  tracePath(f, rel); f.closePath(); f.clip(); f.drawImage(cv,-x0,-y0);
+  ctx.save(); tracePath(ctx, pts); ctx.closePath(); ctx.fillStyle=PAPER; ctx.fill(); ctx.restore();   // leave a hole
+  sel={canvas:fc, pts:rel, x:x0, y:y0};
+  react('select');
+}
+function commitSel(){ if(!sel) return; ctx.drawImage(sel.canvas, sel.x, sel.y); sel=null; drawOverlay(); }
+function deleteSel(){ if(!sel) return; sel=null; drawOverlay(); react('delete'); }
+function copySel(){ if(!sel) return; const c=document.createElement('canvas'); c.width=sel.canvas.width; c.height=sel.canvas.height;
+  c.getContext('2d').drawImage(sel.canvas,0,0); clipboard={canvas:c, pts:sel.pts.map(p=>[...p]), x:sel.x, y:sel.y}; sayOne(LINES.copy); }
+function pasteSel(){ if(tool!=='lasso') setTool('lasso'); commitSel(); snapshot();
+  const c=document.createElement('canvas'); c.width=clipboard.canvas.width; c.height=clipboard.canvas.height; c.getContext('2d').drawImage(clipboard.canvas,0,0);
+  clipboard.x+=20; clipboard.y+=20;
+  sel={canvas:c, pts:clipboard.pts.map(p=>[...p]), x:clipboard.x, y:clipboard.y}; drawOverlay(); react('paste'); }
+function selectAll(){ commitSel(); liftSel([[0,0],[cv.width,0],[cv.width,cv.height],[0,cv.height]]); drawOverlay(); }
+
+// ---------- text tool ----------
+const FONTS = { Arial:'Arial, Helvetica, sans-serif', Calibri:'Calibri, Carlito, "Segoe UI", sans-serif', Tahoma:'Tahoma, Verdana, Geneva, sans-serif',
+                'Comic Sans':'"Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", cursive',
+                Papyrus:'Papyrus, "Herculanum", fantasy' };
+const fontSel=document.getElementById('font'), fontSizeIn=document.getElementById('fontSize'),
+      boldBox=document.getElementById('bold'), italicBox=document.getElementById('italic');
+fontSel.onchange = ()=>{ setTool('text'); react('font', fontSel.value); };
+fontSizeIn.oninput = ()=>{ if(tool!=='text') setTool('text'); updateStatus(); };
+let textBox=null, textPos=null;
+function fontString(px){ return `${italicBox.checked?'italic ':''}${boldBox.checked?'bold ':''}${px}px ${FONTS[fontSel.value]}`; }
+function openTextBox(e, p){
+  const stage=scroller.getBoundingClientRect(), scale=cv.clientWidth/cv.width;
+  const px=+fontSizeIn.value||32;
+  textPos=p;
+  textBox=document.createElement('input'); textBox.type='text'; textBox.className='textbox';
+  textBox.placeholder='type, then Enter';
+  Object.assign(textBox.style,{ left:(e.clientX-stage.left+scroller.scrollLeft)+'px', top:(e.clientY-stage.top+scroller.scrollTop)+'px',
+    font:fontString(px*scale), color:color, height:(px*scale*1.2)+'px' });
+  textBox.addEventListener('keydown', ev=>{ ev.stopPropagation();
+    if(ev.key==='Enter') commitText(); if(ev.key==='Escape') cancelText(); });
+  textBox.addEventListener('blur', ()=> setTimeout(()=>{ if(textBox) commitText(); }, 0));
+  scroller.appendChild(textBox);
+  setTimeout(()=>textBox && textBox.focus(), 0);
+}
+function cancelText(){ const t=textBox; textBox=null; if(t) t.remove(); }
+function commitText(){
+  const t=textBox; if(!t) return; textBox=null;
+  const txt=t.value; t.remove();
+  if(!txt.trim()) return;
+  snapshot();
+  const px=+fontSizeIn.value||32;
+  ctx.font=fontString(px); ctx.fillStyle=color; ctx.textBaseline='top';
+  ctx.fillText(txt, textPos.x, textPos.y + px*0.1);
+  react('text', txt);
+}
+
+function seg(a,b,w,cap){ ctx.lineWidth=w; ctx.lineCap=cap||'round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+function stroke(a,b){
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = color;
+  if(tool==='eraser'){ ctx.strokeStyle=PAPER; seg(a,b,eraserSize); ctx.restore(); return; }
+  const dist=Math.hypot(b.x-a.x,b.y-a.y), steps=Math.max(1,Math.ceil(dist/2));
+  switch(brushSel.value){
+    case 'marker': seg(a,b,size*1.6,'square'); break;
+    case 'pencil':
+      ctx.globalAlpha=0.55;
+      for(let k=0;k<2;k++) seg({x:a.x+R(-.6,.6),y:a.y+R(-.6,.6)},{x:b.x+R(-.6,.6),y:b.y+R(-.6,.6)},Math.max(1,size*0.35));
+      break;
+    case 'crayon':
+      ctx.globalAlpha=0.5;
+      for(let s=0;s<=steps;s++){ const t=s/steps, x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t;
+        for(let k=0;k<size*1.5;k++){ const ang=R(0,Math.PI*2), r=Math.sqrt(Math.random())*size/1.4;
+          ctx.fillRect(x+Math.cos(ang)*r, y+Math.sin(ang)*r, 1.4, 1.4); } }
+      break;
+    case 'spray':
+      for(let s=0;s<=steps;s+=3){ const t=s/steps, x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t;
+        for(let k=0;k<size*2;k++){ const ang=R(0,Math.PI*2), r=Math.random()*size*2;
+          ctx.fillRect(x+Math.cos(ang)*r, y+Math.sin(ang)*r, 1.2, 1.2); } }
+      break;
+    case 'calligraphy': {
+      const nx=Math.cos(-Math.PI/4)*size, ny=Math.sin(-Math.PI/4)*size;
+      ctx.beginPath(); ctx.moveTo(a.x-nx,a.y-ny); ctx.lineTo(a.x+nx,a.y+ny); ctx.lineTo(b.x+nx,b.y+ny); ctx.lineTo(b.x-nx,b.y-ny);
+      ctx.closePath(); ctx.fill(); seg(a,b,1); break; }
+    case 'highlighter':
+      ctx.globalAlpha=0.25; ctx.globalCompositeOperation='multiply'; seg(a,b,size*2.5,'butt'); break;
+    default: seg(a,b,size);
+  }
+  ctx.restore();
+}
+
+// shapes (hold Shift for square / circle / 45° lines)
+function drawShape(a,b,constrain){
+  let w=b.x-a.x, h=b.y-a.y;
+  if(constrain){
+    if(tool==='line'||tool==='arrow'){ const ang=Math.round(Math.atan2(h,w)/(Math.PI/4))*(Math.PI/4), len=Math.hypot(w,h);
+      w=Math.cos(ang)*len; h=Math.sin(ang)*len; }
+    else { const m=Math.max(Math.abs(w),Math.abs(h)); w=Math.sign(w||1)*m; h=Math.sign(h||1)*m; }
+  }
+  ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=size; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath();
+  if(tool==='line'){ ctx.moveTo(a.x,a.y); ctx.lineTo(a.x+w,a.y+h); ctx.stroke(); return {a,w,h}; }
+  if(tool==='arrow'){
+    const len=Math.hypot(w,h); if(len<1) return {a,w,h};
+    const ang=Math.atan2(h,w), head=Math.min(len*0.6, 12+size*3), tip={x:a.x+w,y:a.y+h};
+    const back={x:tip.x-Math.cos(ang)*head*0.8, y:tip.y-Math.sin(ang)*head*0.8};   // shaft stops inside the head
+    ctx.moveTo(a.x,a.y); ctx.lineTo(back.x,back.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tip.x,tip.y);
+    ctx.lineTo(tip.x-Math.cos(ang-0.45)*head, tip.y-Math.sin(ang-0.45)*head);
+    ctx.lineTo(tip.x-Math.cos(ang+0.45)*head, tip.y-Math.sin(ang+0.45)*head);
+    ctx.closePath(); ctx.fill(); ctx.lineWidth=Math.max(1,size/2); ctx.stroke();
+    return {a,w,h};
+  }
+  if(tool==='rect') ctx.rect(a.x,a.y,w,h);
+  if(tool==='roundrect'){ const x=Math.min(a.x,a.x+w), y=Math.min(a.y,a.y+h), W=Math.abs(w), H=Math.abs(h);
+    ctx.roundRect(x,y,W,H,Math.min(W,H)*0.2); }
+  if(tool==='ellipse') ctx.ellipse(a.x+w/2,a.y+h/2,Math.abs(w/2),Math.abs(h/2),0,0,Math.PI*2);
+  if(tool==='triangle'){ ctx.moveTo(a.x+w/2,a.y); ctx.lineTo(a.x+w,a.y+h); ctx.lineTo(a.x,a.y+h); ctx.closePath(); }
+  filledBox.checked ? ctx.fill() : ctx.stroke();
+  return {a,w,h};
+}
+
+// paint-bucket flood fill (with tolerance so it fills up to sketchy anti-aliased edges)
+function floodFill(x,y,hex){
+  const W=cv.width, H=cv.height, img=grab(), d=img.data;
+  const fr=parseInt(hex.slice(1,3),16), fg=parseInt(hex.slice(3,5),16), fb=parseInt(hex.slice(5,7),16);
+  const i0=(y*W+x)*4, tr=d[i0], tg=d[i0+1], tb=d[i0+2];
+  if(Math.abs(tr-fr)+Math.abs(tg-fg)+Math.abs(tb-fb) < 6) return;
+  const TOL=90, seen=new Uint8Array(W*H);
+  const match = i => Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb) <= TOL;
+  const stack=[[x,y]];
+  while(stack.length){
+    let [cx,cy]=stack.pop(), idx=cy*W+cx;
+    while(cx>0 && !seen[idx-1] && match((idx-1)*4)){ cx--; idx--; }
+    let up=false, down=false;
+    for(; cx<W && !seen[idx] && match(idx*4); cx++, idx++){
+      seen[idx]=1; const p=idx*4; d[p]=fr; d[p+1]=fg; d[p+2]=fb; d[p+3]=255;
+      if(cy>0){ const u=idx-W; const ok=!seen[u]&&match(u*4); if(ok&&!up){stack.push([cx,cy-1]);up=true;} else if(!ok) up=false; }
+      if(cy<H-1){ const n=idx+W; const ok=!seen[n]&&match(n*4); if(ok&&!down){stack.push([cx,cy+1]);down=true;} else if(!ok) down=false; }
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+
+// ---------- procedural sketchy cat ----------
+const R = (a,b)=>a+Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const wobble = 1.6;
+
+function sketchPath(points, closed, w, col){
+  for(let pass=0; pass<2; pass++){
+    ctx.strokeStyle=col; ctx.lineWidth=w*(pass?0.6:1); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath();
+    points.forEach((p,i)=>{ const x=p[0]+R(-wobble,wobble), y=p[1]+R(-wobble,wobble); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    if(closed) ctx.closePath();
+    ctx.stroke();
+  }
+}
+function ellipsePts(cx,cy,rx,ry,n=40,a0=0,a1=Math.PI*2){
+  const pts=[]; for(let i=0;i<=n;i++){ const t=a0+(a1-a0)*i/n; pts.push([cx+Math.cos(t)*rx, cy+Math.sin(t)*ry]); } return pts;
+}
+function fillShape(points, col){ ctx.fillStyle=col; ctx.beginPath(); points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); }
+
+// ---------- "Doodle a cat": the chosen cat draws itself, in character ----------
+// each cat has its own look, face and set of poses that match its personality
+const DOODLE_STYLE = {
+  tuxedo:  { fur:'#2f2f33', marks:'bib', eyes:'halfLid', look:'up', iris:'#9be15d', mouth:'smirk', brows:'oneRaised',
+             acc:['bowtie'], poses:['sit','loaf','sitWave'], props:['sarcasm'] },
+  tabby:   { fur:'#b9b9b9', marks:'stripes', stripe:'#6f6f6f', eyes:'halfLid', look:'center', iris:'#d4a017', mouth:'frown', brows:'angry',
+             acc:[], poses:['loaf','sit'], props:['cloud'] },
+  ginger:  { fur:'#f4a259', marks:'stripes', stripe:'#c8702a', eyes:'happy', iris:'#2b2b2b', mouth:'grin', brows:'none', blush:true,
+             acc:[], poses:['jump','sitWave','sit'], props:['hearts','sparkles'] },
+  siamese: { fur:'#f3e5cf', marks:'mask', eyes:'big', iris:'#4d96ff', mouth:'yell', brows:'none',
+             acc:[], poses:['sit','sitWave'], props:['meowBubble'] },
+  black:   { fur:'#2f2f33', marks:'none', eyes:'closed', iris:'#ffd60a', mouth:'small', brows:'none',
+             acc:['beret'], poses:['sit','loaf','sitBrush'], props:['moon','petals'] },
+  white:   { fur:'#ffffff', marks:'none', eyes:'lashes', look:'side', iris:'#7fb3d5', mouth:'prim', brows:'none',
+             acc:['crown','monocle','pearls'], poses:['cushion','cushionTea'], props:['sparkles'] },
+  calico:  { fur:'#ffffff', marks:'patches', eyes:'big', iris:'#2ec4b6', mouth:'grin', brows:'none',
+             acc:['headset'], poses:['jump','sitMic'], props:['goal'] },
+};
+
+function limb(x1,y1,x2,y2,w,fur,ink){
+  sketchPath([[x1,y1],[x2,y2]],false,w+6,ink); sketchPath([[x1,y1],[x2,y2]],false,w,fur);
+}
+function paw(x,y,r,fur,ink){ const p=ellipsePts(x,y,r,r*0.8,20); fillShape(p,fur); sketchPath(p,true,3,ink); }
+function clipTo(pts, fn){ ctx.save(); ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore(); }
+function heart(x,y,r,col){ ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,y+r*0.9);
+  ctx.bezierCurveTo(x-r*1.6,y-r*0.2,x-r*0.6,y-r*1.4,x,y-r*0.4); ctx.bezierCurveTo(x+r*0.6,y-r*1.4,x+r*1.6,y-r*0.2,x,y+r*0.9); ctx.fill(); }
+function sparkle(x,y,r,col){ ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.beginPath();
+  ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r);
+  ctx.moveTo(x-r*.5,y-r*.5); ctx.lineTo(x+r*.5,y+r*.5); ctx.moveTo(x+r*.5,y-r*.5); ctx.lineTo(x-r*.5,y+r*.5); ctx.stroke(); }
+function doodleText(txt,x,y,px,col,rot=0){ ctx.save(); ctx.translate(x,y); ctx.rotate(rot);
+  ctx.font=`bold ${px}px "Comic Sans MS","Chalkboard SE",cursive`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.lineWidth=5; ctx.strokeStyle='#fff'; ctx.strokeText(txt,0,0); ctx.fillStyle=col; ctx.fillText(txt,0,0); ctx.restore(); }
+function bubble(x,y,w,h,tailX,tailY){ const b=[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x+10,y+h/2],[tailX,tailY],[x-10,y+h/2],[x-w/2,y+h/2]];
+  fillShape(b,'#fff'); sketchPath(b,true,3,'#2b2b2b'); }
+
+function doodleCat(){
+  snapshot();
+  const kind = catSel.value in DOODLE_STYLE ? catSel.value : 'tuxedo';
+  const st = DOODLE_STYLE[kind], pose = pick(st.poses);
+  const ink='#2b2b2b', fur=st.fur, dark = fur==='#2f2f33';
+  const faceInk = dark ? '#eeeeee' : ink;                    // eyes/brows on dark fur need light lines
+  const s = R(0.72, 1.0);
+  const headR = 68*s;
+  const cx = R(175*s, cv.width-175*s), cy = R(170*s, cv.height-200*s);
+  const side = pick([-1,1]);
+  const steps=[];
+  const isCushion = pose.startsWith('cushion');
+  const raise = pose==='sitWave'||pose==='sitBrush'||pose==='sitMic'||pose==='cushionTea';
+  const base = pose==='loaf' ? 'loaf' : pose==='jump' ? 'jump' : 'sit';
+
+  // --- body geometry by pose ---
+  let bodyX=cx, bodyY, bodyRx, bodyRy;
+  if(base==='loaf'){ bodyY=cy+62*s; bodyRx=125*s; bodyRy=62*s; bodyX=cx+side*-30*s; }
+  else if(base==='jump'){ bodyY=cy+88*s; bodyRx=62*s; bodyRy=58*s; }
+  else { bodyY=cy+95*s; bodyRx=85*s; bodyRy=70*s; }
+  const body = ellipsePts(bodyX, bodyY, bodyRx, bodyRy);
+  const head = ellipsePts(cx, cy, headR*1.08, headR*0.92);
+
+  // --- background props ---
+  if(st.props.includes('moon')) steps.push(()=>{
+    const mx=cx+side*-150*s, my=cy-95*s;
+    ctx.fillStyle='#ffe9a8'; ctx.beginPath(); ctx.arc(mx,my,34*s,0,7); ctx.fill();
+    ctx.fillStyle=PAPER; ctx.beginPath(); ctx.arc(mx+14*s,my-8*s,30*s,0,7); ctx.fill();
+    sketchPath(ellipsePts(mx,my,34*s,34*s,30,0.7,5.6),false,2.5,ink); });
+  if(st.props.includes('cloud')) steps.push(()=>{
+    const kx=cx+side*20*s, ky=cy-headR*1.85;
+    [[0,0,34],[-34,8,24],[34,8,26],[-14,-16,22],[18,-14,22]].forEach(([dx,dy,r])=>{
+      const c=ellipsePts(kx+dx*s,ky+dy*s,r*s,r*s*0.8,20); fillShape(c,'#9aa3ad'); sketchPath(c,true,2.5,ink); });
+    for(let i=-2;i<=2;i++) sketchPath([[kx+i*14*s,ky+28*s],[kx+i*14*s-6*s,ky+46*s]],false,2.5,'#4d96ff');
+    sketchPath([[kx+8*s,ky+22*s],[kx-2*s,ky+40*s],[kx+8*s,ky+40*s],[kx-4*s,ky+60*s]],false,3,'#ffd60a'); });
+  if(isCushion) steps.push(()=>{
+    const c=ellipsePts(cx, bodyY+bodyRy-6*s, 135*s, 34*s); fillShape(c,'#9b5de5'); sketchPath(c,true,3.5,ink);
+    [-1,1].forEach(d=>{ const tx=cx+d*130*s, ty=bodyY+bodyRy+4*s; sketchPath([[tx,ty],[tx+d*8*s,ty+22*s]],false,3,'#ffd60a');
+      ctx.fillStyle='#ffd60a'; ctx.beginPath(); ctx.arc(tx+d*8*s,ty+24*s,5*s,0,7); ctx.fill(); }); });
+
+  // --- tail ---
+  const tail=[];
+  for(let i=0;i<=24;i++){ const t=i/24;
+    if(base==='jump') tail.push([cx+side*(bodyRx*0.6+t*30*s), bodyY+10*s - t*140*s + Math.sin(t*Math.PI*3)*10*s]);
+    else if(base==='loaf') tail.push([bodyX-side*bodyRx*0.7 + side*t*bodyRx*1.2, bodyY+bodyRy*0.85 + Math.sin(t*Math.PI)*8*s]);
+    else tail.push([cx+side*(bodyRx*0.8+t*70*s), bodyY+40*s - t*110*s + Math.sin(t*Math.PI*2)*18*s]); }
+  const tailCol = st.marks==='mask' ? '#6b4a3a' : fur;
+  if(base!=='loaf') steps.push(()=>{ sketchPath(tail,false,14*s,ink); sketchPath(tail,false,9*s,tailCol); });
+
+  // --- jump: back legs splayed under the body ---
+  if(base==='jump') [-1,1].forEach(d=> steps.push(()=>{
+    limb(cx+d*30*s, bodyY+30*s, cx+d*70*s, bodyY+95*s, 18*s, fur, ink); paw(cx+d*72*s, bodyY+98*s, 14*s, st.marks==='mask'?'#6b4a3a':fur, ink); }));
+
+  // --- body + body markings ---
+  steps.push(()=>{ fillShape(body,fur);
+    if(st.marks==='bib') clipTo(body,()=>{ fillShape(ellipsePts(bodyX,bodyY+10*s,bodyRx*0.45,bodyRy*0.8),'#fff'); });
+    if(st.marks==='stripes') clipTo(body,()=>{ for(let i=-2;i<=2;i++) sketchPath([[bodyX+i*30*s-6*s,bodyY-bodyRy],[bodyX+i*30*s+6*s,bodyY-bodyRy*0.2]],false,7*s,st.stripe); });
+    if(st.marks==='patches') clipTo(body,()=>{ fillShape(ellipsePts(bodyX-bodyRx*0.6,bodyY-10*s,40*s,34*s),'#f4a259'); fillShape(ellipsePts(bodyX+bodyRx*0.55,bodyY+20*s,36*s,30*s),'#2f2f33'); });
+    sketchPath(body,true,4,ink);
+    if(base==='loaf') sketchPath(tail,false,9*s,ink);      // tail tucked along the loaf
+  });
+
+  // --- front paws ---
+  if(base==='sit') [-1,1].forEach(d=>{ if(raise && d===side) return;
+    steps.push(()=> paw(cx+d*35*s, bodyY+bodyRy-8*s, 20*s, st.marks==='mask'?'#6b4a3a':(st.marks==='bib'?'#fff':fur), ink)); });
+  if(base==='loaf') [-1,1].forEach(d=> steps.push(()=> paw(cx+d*28*s, bodyY+bodyRy-6*s, 16*s, st.marks==='bib'?'#fff':fur, ink)));
+
+  // --- arms: raised paw (waving / holding something) or both up for the jump ---
+  const armTo = (d, ex, ey, prop)=> steps.push(()=>{
+    limb(cx+d*45*s, bodyY-bodyRy*0.4, ex, ey, 18*s, fur, ink);
+    if(prop==='brush'){ sketchPath([[ex-6*s,ey+20*s],[ex+16*s,ey-40*s]],false,5*s,'#8d6e63');
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.ellipse(ex+18*s,ey-46*s,5*s,10*s,0.35,0,7); ctx.fill(); }
+    if(prop==='mic'){ sketchPath([[ex,ey],[ex+d*4*s,ey-26*s]],false,7*s,'#555');
+      ctx.fillStyle='#777'; ctx.beginPath(); ctx.arc(ex+d*5*s,ey-34*s,11*s,0,7); ctx.fill(); sketchPath(ellipsePts(ex+d*5*s,ey-34*s,11*s,11*s,16),true,2.5,ink); }
+    if(prop==='tea'){ const t=[[ex-14*s,ey-30*s],[ex+14*s,ey-30*s],[ex+10*s,ey-8*s],[ex-10*s,ey-8*s]];
+      fillShape(t,'#fff'); sketchPath(t,true,2.5,ink); sketchPath(ellipsePts(ex+16*s,ey-20*s,6*s,6*s,12,-1.6,1.6),false,2.5,ink);
+      sketchPath([[ex-4*s,ey-36*s],[ex-8*s,ey-46*s]],false,2,'#aaa'); sketchPath([[ex+4*s,ey-36*s],[ex+8*s,ey-48*s]],false,2,'#aaa'); }
+    if(prop==='wave') [0,1].forEach(k=> sketchPath(ellipsePts(ex,ey,(26+k*10)*s,(26+k*10)*s,10,-2.2,-1.0).map(([x,y])=>[cx+(x-cx)*1, y]),false,2.5,ink));
+    paw(ex, ey, 16*s, st.marks==='mask'?'#6b4a3a':(st.marks==='bib'?'#fff':fur), ink);
+  });
+  if(base==='jump') [-1,1].forEach(d=> armTo(d, cx+d*112*s, cy-48*s, null));
+  else if(raise) armTo(side, cx+side*118*s, cy+(pose==='sitWave'?-10:15)*s,
+                      pose==='sitBrush'?'brush':pose==='sitMic'?'mic':pose==='cushionTea'?'tea':'wave');
+
+  // --- ears + head ---
+  [-1,1].forEach(d=>{
+    const bx=cx+d*headR*0.55, by=cy-headR*0.55, tip=[cx+d*headR*0.85, cy-headR*1.45];
+    const ear=[[bx-d*25*s,by+5*s],tip,[bx+d*28*s,by+15*s]];
+    const inner=[[bx-d*12*s,by+2*s],[tip[0]*0.75+bx*0.25, tip[1]*0.75+by*0.25],[bx+d*16*s,by+10*s]];
+    steps.push(()=>{ fillShape(ear, st.marks==='mask'?'#6b4a3a':fur); sketchPath(ear,true,4,ink);
+      fillShape(inner, dark||st.marks==='mask' ? '#8a5a6a' : '#ff8fab'); });
+  });
+  steps.push(()=>{ fillShape(head,fur);
+    clipTo(head,()=>{
+      if(st.marks==='bib') fillShape(ellipsePts(cx,cy+28*s,headR*0.55,headR*0.5),'#fff');
+      if(st.marks==='mask') fillShape(ellipsePts(cx,cy+16*s,headR*0.55,headR*0.55),'#8a6650');
+      if(st.marks==='patches'){ fillShape(ellipsePts(cx-headR*0.7,cy-headR*0.5,headR*0.55,headR*0.5),'#f4a259'); fillShape(ellipsePts(cx+headR*0.8,cy-headR*0.3,headR*0.45,headR*0.55),'#2f2f33'); }
+      if(st.marks==='stripes'){ [-18,0,18].forEach(dx=> sketchPath([[cx+dx*s,cy-headR*0.95],[cx+dx*s*1.1,cy-headR*0.55]],false,5*s,st.stripe));
+        [-1,1].forEach(d=>[0,10].forEach(o=> sketchPath([[cx+d*headR*1.05,cy+o*s],[cx+d*headR*0.78,cy+o*s+2*s]],false,4*s,st.stripe))); }
+    });
+    sketchPath(head,true,4,ink); });
+
+  // --- eyes ---
+  [-1,1].forEach(d=>{
+    const ex=cx+d*headR*0.4, ey=cy-5*s;
+    steps.push(()=>{
+      const lidLine=()=>sketchPath([[ex-15*s,ey-1*s],[ex+15*s,ey-1*s]],false,3,faceInk);
+      if(st.eyes==='happy'){ sketchPath(ellipsePts(ex,ey+5*s,11*s,10*s,16,Math.PI,Math.PI*2),false,4,faceInk); return; }
+      if(st.eyes==='closed'){ sketchPath(ellipsePts(ex,ey-2*s,11*s,8*s,16,0,Math.PI),false,4,faceInk);
+        sketchPath([[ex+d*11*s,ey-1*s],[ex+d*16*s,ey-5*s]],false,2.5,faceInk); return; }
+      const r = st.eyes==='big' ? 16*s : 13*s;
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex,ey,r,0,7); ctx.fill();
+      const lx = st.look==='side' ? -d*0 + 5*s : 0, ly = st.look==='up' ? -6*s : 1*s;
+      ctx.fillStyle=st.iris; ctx.beginPath(); ctx.arc(ex+lx,ey+ly,r*0.62,0,7); ctx.fill();
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.ellipse(ex+lx,ey+ly,r*0.26,r*0.5,0,0,7); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex+lx+r*0.25,ey+ly-r*0.3,r*0.18,0,7); ctx.fill();
+      if(st.eyes==='big' && kind==='siamese'){ ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex-r*0.3,ey+r*0.3,r*0.12,0,7); ctx.fill(); }
+      sketchPath(ellipsePts(ex,ey,r,r,24),true,3,ink);
+      if(st.eyes==='halfLid' || st.eyes==='lashes'){
+        // heavy eyelid: cover the top half with fur
+        ctx.fillStyle=fur; ctx.beginPath(); ctx.ellipse(ex,ey,r+2,r+2,0,Math.PI,Math.PI*2); ctx.fill();
+        if(st.marks==='stripes') {}
+        lidLine();
+        if(st.eyes==='lashes') [-0.6,0,0.6].forEach(o=> sketchPath([[ex+o*r,ey-1*s],[ex+o*r*1.5,ey-9*s]],false,2.5,faceInk));
+      }
+    });
+  });
+
+  // --- brows ---
+  steps.push(()=>{
+    const by=cy-26*s;
+    if(st.brows==='angry') [-1,1].forEach(d=> sketchPath([[cx+d*headR*0.65,by-8*s],[cx+d*headR*0.18,by+5*s]],false,5*s,faceInk));
+    if(st.brows==='oneRaised'){ sketchPath([[cx-headR*0.6,by],[cx-headR*0.2,by+1*s]],false,4*s,faceInk);
+      sketchPath(ellipsePts(cx+headR*0.4,by-4*s,headR*0.22,9*s,12,Math.PI,Math.PI*2),false,4*s,faceInk); }
+  });
+
+  // --- blush ---
+  if(st.blush || kind==='white') [-1,1].forEach(d=> steps.push(()=>{ ctx.fillStyle='rgba(255,107,138,.45)'; ctx.beginPath();
+    ctx.ellipse(cx+d*headR*0.62, cy+20*s, 12*s, 7*s, 0, 0, 7); ctx.fill(); }));
+
+  // --- nose + mouth ---
+  const mouthInk = (st.marks==='bib') ? ink : faceInk;
+  steps.push(()=>{
+    const n=[[cx-7*s,cy+12*s],[cx+7*s,cy+12*s],[cx,cy+19*s]]; fillShape(n,'#ff8fab'); sketchPath(n,true,2.5,ink);
+    const my=cy+20*s;
+    if(st.mouth==='small'){ sketchPath(ellipsePts(cx-7*s,my,7*s,6*s,12,0,Math.PI),false,3,mouthInk); sketchPath(ellipsePts(cx+7*s,my,7*s,6*s,12,0,Math.PI),false,3,mouthInk); }
+    if(st.mouth==='prim'){ sketchPath(ellipsePts(cx-4*s,my,4*s,3*s,10,0,Math.PI),false,2.5,mouthInk); sketchPath(ellipsePts(cx+4*s,my,4*s,3*s,10,0,Math.PI),false,2.5,mouthInk); }
+    if(st.mouth==='smirk'){ sketchPath([[cx,my-1*s],[cx-10*s,my+5*s],[cx-14*s,my+3*s]],false,3,mouthInk);
+      sketchPath([[cx,my-1*s],[cx+12*s,my+4*s],[cx+20*s,my-4*s]],false,3,mouthInk); }
+    if(st.mouth==='frown'){ sketchPath([[cx,my-1*s],[cx,my+4*s]],false,3,mouthInk);
+      sketchPath(ellipsePts(cx,my+16*s,13*s,8*s,14,Math.PI*1.1,Math.PI*1.9),false,3.5,mouthInk); }
+    if(st.mouth==='grin'){ const m=ellipsePts(cx,my+1*s,16*s,15*s,20,0,Math.PI); fillShape(m,'#8a3b4a');
+      clipTo(m,()=>{ ctx.fillStyle='#ff8fab'; ctx.beginPath(); ctx.ellipse(cx,my+14*s,9*s,6*s,0,0,7); ctx.fill(); });
+      sketchPath(m,true,3,ink); }
+    if(st.mouth==='yell'){ const m=ellipsePts(cx,my+15*s,12*s,17*s,24); fillShape(m,'#8a3b4a');
+      clipTo(m,()=>{ ctx.fillStyle='#ff8fab'; ctx.beginPath(); ctx.ellipse(cx,my+28*s,9*s,7*s,0,0,7); ctx.fill(); });
+      sketchPath(m,true,3,ink); }
+  });
+
+  // --- whiskers ---
+  [-1,1].forEach(d=>[-6,4,14].forEach(o=> steps.push(()=>{
+    const droop = st.mouth==='frown' ? 8*s : 0;
+    sketchPath([[cx+d*headR*0.55, cy+12*s+o*0.5*s],[cx+d*headR*1.35, cy+4*s+o*1.4*s+droop]],false,2.2,mouthInk); })));
+
+  // --- accessories ---
+  const neckY = cy+headR*0.88;
+  st.acc.forEach(a=> steps.push(()=>{
+    if(a==='bowtie'){ const L=[[cx,neckY],[cx-24*s,neckY-12*s],[cx-24*s,neckY+12*s]], Rr=[[cx,neckY],[cx+24*s,neckY-12*s],[cx+24*s,neckY+12*s]];
+      fillShape(L,'#e63946'); fillShape(Rr,'#e63946'); sketchPath(L,true,3,ink); sketchPath(Rr,true,3,ink);
+      ctx.fillStyle='#e63946'; ctx.beginPath(); ctx.arc(cx,neckY,6*s,0,7); ctx.fill(); }
+    if(a==='crown'){ const by=cy-headR*0.82, w=34*s;
+      const c=[[cx-w,by],[cx-w,by-30*s],[cx-w/2,by-14*s],[cx,by-38*s],[cx+w/2,by-14*s],[cx+w,by-30*s],[cx+w,by]];
+      fillShape(c,'#ffd60a'); sketchPath(c,true,3,ink);
+      ['#e63946','#4d96ff','#2ec4b6'].forEach((col,i)=>{ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(cx+(i-1)*w*0.6,by-8*s,4.5*s,0,7); ctx.fill(); }); }
+    if(a==='monocle'){ const mx=cx+headR*0.4, my=cy-5*s;
+      sketchPath(ellipsePts(mx,my,17*s,17*s,24),true,3.5,'#d4a017');
+      sketchPath([[mx+15*s,my+8*s],[mx+30*s,my+40*s],[mx+18*s,my+70*s]],false,2,'#d4a017'); }
+    if(a==='pearls') for(let i=0;i<=10;i++){ const t=Math.PI*(0.15+0.7*i/10);
+      const px=cx+Math.cos(t)*headR*0.75, py=neckY-6*s+Math.sin(t)*16*s;
+      ctx.fillStyle='#fffaf0'; ctx.beginPath(); ctx.arc(px,py,5*s,0,7); ctx.fill(); ctx.strokeStyle='#bbb'; ctx.lineWidth=1.2; ctx.stroke(); }
+    if(a==='beret'){ const b=ellipsePts(cx-12*s,cy-headR*0.82,headR*0.85,20*s,30); const rot=b.map(([x,y])=>[x,y+(x-cx)*0.18]);
+      fillShape(rot,'#6b4ea2'); sketchPath(rot,true,3,'#111'); sketchPath([[cx-12*s,cy-headR*0.82-20*s],[cx-6*s,cy-headR*0.82-32*s]],false,4,'#111'); }
+    if(a==='headset'){ sketchPath(ellipsePts(cx,cy-10*s,headR*1.2,headR*1.05,30,Math.PI*1.08,Math.PI*1.92),false,6*s,ink);
+      [-1,1].forEach(d=>{ const hx=cx+d*headR*1.12, hy=cy-4*s; const cup=ellipsePts(hx,hy,10*s,17*s,16); fillShape(cup,'#4d96ff'); sketchPath(cup,true,3,ink); });
+      sketchPath([[cx-headR*1.1,cy+8*s],[cx-headR*0.9,cy+34*s],[cx-24*s,cy+32*s]],false,3,ink);
+      ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx-22*s,cy+32*s,5*s,0,7); ctx.fill(); }
+  }));
+
+  // --- foreground props / captions ---
+  const topY = cy-headR*1.6;
+  st.props.forEach(p=> steps.push(()=>{
+    if(p==='hearts') [[-1.6,-0.8,12],[1.7,-1.1,9],[1.3,0.6,7]].forEach(([dx,dy,r])=> heart(cx+dx*headR, cy+dy*headR, r*s, '#ff4d6d'));
+    if(p==='sparkles') [[-1.9,-0.2],[1.9,-1.3],[-1.2,-1.5]].forEach(([dx,dy])=> sparkle(cx+dx*headR, cy+dy*headR, 9*s, '#ffd60a'));
+    if(p==='petals') for(let i=0;i<6;i++){ ctx.fillStyle='#ffb7c5'; ctx.beginPath();
+      ctx.ellipse(cx+R(-2.3,2.3)*headR, cy+R(-1.8,2.4)*headR, 6*s, 3.5*s, R(0,3), 0, 7); ctx.fill(); }
+    if(p==='sarcasm'){ bubble(cx-side*150*s, topY+10*s, 150*s, 46*s, cx-side*70*s, topY+50*s);
+      doodleText(pick(['wow. amazing.','oh. great.','thrilled. truly.','sure, Jan.','*slow clap*']), cx-side*150*s, topY+10*s, 20*s, ink); }
+    if(p==='meowBubble'){ const lvl=Math.floor(R(2,6)), word='M'+'E'.repeat(lvl-1)+'O'.repeat(lvl)+'W'+'!'.repeat(lvl);
+      bubble(cx+side*150*s, topY+10*s, Math.min(60*s+word.length*16*s, 300*s), 54*s, cx+side*55*s, cy+10*s);
+      doodleText(word, cx+side*150*s, topY+10*s, (18+lvl*4)*s, '#e63946', R(-0.08,0.08)); }
+    if(p==='goal'){ doodleText(pick(['GOOOAL!!!','WHAT A PLAY!','SCORE!!!','AND SHE DOODLES!']), cx, topY-24*s, 30*s, '#e63946', R(-0.1,0.1));
+      [-1,1].forEach(d=>[0,1,2].forEach(k=> sketchPath([[cx+d*(140+k*6)*s, cy+(k*22-20)*s],[cx+d*(170+k*6)*s, cy+(k*22-26)*s]],false,3,ink))); }
+  }));
+
+  let i=0; (function next(){ if(i<steps.length){ steps[i++](); setTimeout(next, 60); } else react('cat'); })();
+}
+document.getElementById('catBtn').onclick = ()=>{ commitSel(); doodleCat(); };
+
+// buddy cat eyes follow the pointer
+const eyes=[document.getElementById('eyeL'),document.getElementById('eyeR')], buddy=document.getElementById('buddy');
+window.addEventListener('pointermove', e=>{
+  const r=buddy.getBoundingClientRect(), bx=r.left+r.width/2, by=r.top+r.height/2;
+  const a=Math.atan2(e.clientY-by, e.clientX-bx); const dx=Math.cos(a)*3, dy=Math.sin(a)*3;
+  eyes.forEach(el=>el.style.transform=`translate(${dx}px,${dy}px)`);
+});
+// ---------- the art critic ----------
+const meowEl=document.getElementById('meow');
+let hideTimer=null, critTimer=null, lastLine='';
+const stats = { actions:0, undos:0, erases:0, tools:new Set(), sinceComment:0 };
+
+function say(text){
+  meowEl.textContent=text; meowEl.style.opacity=1;
+  buddy.classList.remove('bounce'); void buddy.offsetWidth; buddy.classList.add('bounce');
+  clearTimeout(hideTimer); hideTimer=setTimeout(()=>meowEl.style.opacity=0, 2500 + text.length*45);
+}
+function pickNew(pool){ let t, n=0; do { t=pick(pool); } while(t===lastLine && ++n<10); return t; }
+// every comment goes through the current cat's personality
+function sayOne(pool){
+  const p=persona(), key=POOL_KEY.get(pool)||'generic';
+  let t;
+  if(p.speak) t=p.speak(key);
+  else if(p.shared) t=pickNew(pool);                       // Tux uses the main line book
+  else { const own=p.lines[key] || p.lines[key.split('.')[0]] || p.lines[GROUP[key.split('.')[0]]] || p.lines.generic; t=pickNew(own); }
+  lastLine=t; say(t);
+}
+
+// look at the canvas: how much is covered, which colours dominate
+function analyse(){
+  const d=grab().data, W=cv.width, H=cv.height, hues={}; let ink=0, total=0;
+  for(let y=0;y<H;y+=6) for(let x=0;x<W;x+=6){
+    const i=(y*W+x)*4, r=d[i], g=d[i+1], b=d[i+2]; total++;
+    if(Math.abs(r-255)+Math.abs(g-253)+Math.abs(b-246) < 30) continue;
+    ink++;
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+    let name;
+    if(mx-mn<30) name = mx<90 ? 'black' : mx>200 ? 'white' : 'grey';
+    else { let h; const c=mx-mn;
+      if(mx===r) h=((g-b)/c)%6; else if(mx===g) h=(b-r)/c+2; else h=(r-g)/c+4; h=(h*60+360)%360;
+      name = h<15||h>=345 ? (r>200&&b>120?'pink':'red') : h<45 ? (mx<150?'brown':'orange') : h<70 ? 'yellow'
+           : h<170 ? 'green' : h<200 ? 'teal' : h<260 ? 'blue' : h<300 ? 'purple' : 'pink'; }
+    hues[name]=(hues[name]||0)+1;
+  }
+  const sorted=Object.entries(hues).sort((a,b)=>b[1]-a[1]);
+  return { coverage: ink/total, top: sorted[0]?sorted[0][0]:null,
+           colourCount: sorted.filter(([,n])=>n>ink*0.04).length };
+}
+
+const LINES = {
+  generic: [
+    "Bold choice. I respect it. I don't understand it, but I respect it.",
+    "Is that... no, don't tell me. I like the mystery.",
+    "Picasso called. He wants his confusion back.",
+    "10/10. Would knock off a table.",
+    "Purrfectly chaotic.",
+    "I could do that. With my paw. While asleep.",
+    "This speaks to me. It says 'feed the cat'.",
+    "Hmm. Needs more fish.",
+    "I've seen better. I've also seen worse. Mostly on fridges.",
+    "Very avant-garde. The garde has never been so avant.",
+    "My professional opinion: nap first, then decide.",
+    "That line has a lot of confidence for something so wobbly.",
+    "Museum quality. The museum is my litter box, but still.",
+    "Keep going, I'm pretending not to watch.",
+    "*squints* ...is it a sandwich?",
+    "Interesting. I'm going to sit on it now.",
+  ],
+  brush: ["Wiggle wiggle. Very expressive.", "Your hand is shaky. Too much coffee, not enough cat.",
+          "Ooh, a squiggle! My natural enemy.", "Those strokes are almost as smooth as my fur. Almost."],
+  rect: ["A box! Finally, art I can sit in.", "If I fits, I sits. Make it bigger.", "Rectangle detected. Office vibes. Do you need a coffee?"],
+  ellipse: ["Is that a ball of yarn? Please say it's yarn.", "A circle! Like my food bowl. Which is empty. Just saying.",
+            "That's either a planet or a donut. Either way, I'd bat it off the table."],
+  line: ["A straight line. Very brave. Very... straight.", "Laser pointer?! WHERE IS THE RED DOT?",
+         "Ruler-level precision. Did you have help?"],
+  triangle: ["A triangle. Like my ears. Flattering.", "Pizza slice? I'll allow it.", "Pointy. I approve of pointy things."],
+  fill: ["Ooh, you filled it in. Commitment. I like that in a human.", "Splash! That bucket went everywhere. My kind of energy.",
+         "Coloring inside the lines? Overrated. But nice."],
+  eraser: ["Erasing is just admitting I was right.", "Ah yes, the 'it never happened' technique.", "Deleting evidence, are we?"],
+  undo: ["Undo? Mistakes were made, huh.", "Ctrl+Z: the human version of pretending you meant to fall off the couch.",
+         "I saw that. I'll always remember."],
+  manyUndo: ["Ctrl+Z is not a personality, human.", "You undo more than I knock things off shelves."],
+  clear: ["Fresh start. I'll pretend I didn't see any of that.", "Blank page. Peak art. Don't ruin it.",
+          "Whoosh! Gone. Like my dinner."],
+  arrow: ["An arrow! Pointing at... the snack cupboard, I hope.", "That arrow points to the real problem: my empty bowl.",
+          "Arrows. Very 'per the screenshot below'."],
+  roundrect: ["Rounded corners. Soft. Like my belly. Don't touch it.", "A comfy box. Cushioned edges. I'm moving in."],
+  savePng: ["Saved! Frame it. Put it next to my portrait.", "Downloaded. I expect royalties in treats.",
+            "Saving it? Bold. Future you will have questions."],
+  resize: ["Bigger canvas? More room for me to sit on.", "New canvas size! Same old chaos."],
+  darkOn: ["Dark mode. Finally. My eyes are made for the night.", "Ooh, night mode. Time for 3am zoomies."],
+  darkOff: ["Lights on?! I was napping!", "Too bright. I'm squinting. Dramatically."],
+  idle: ["Hello? Did you fall asleep? That's MY job.", "You've been staring for 5 minutes. Is this art or a hostage situation?",
+         "Still there? I've groomed myself twice waiting.", "Artist's block? Have you tried pushing things off a table?",
+         "*yawn* Wake me when there's something to judge."],
+  back: ["Oh, you're back. I wasn't waiting. Definitely wasn't waiting.", "Welcome back. I sat on your work while you were gone."],
+  copy: ["Copied. I'm keeping a copy for blackmail.", "Copy-cat! Get it? ...I'll see myself out."],
+  select: ["Lasso! Yee-haw. Now drag it somewhere.", "Ooh, you caught something. Is it a mouse?"],
+  move: ["Moving furniture again? I'll knock it over later anyway.", "Yes, there. No, back. Okay, fine."],
+  delete: ["Poof! Gone. Like the treats I hid under the sofa.", "Deleted. It's in a better place now."],
+  paste: ["Clone army! Excellent. World domination is near.", "Two of them now? Twice the art, twice the confusion."],
+  picker: ["Stealing colors now? Bold. I steal socks.", "Color thief! I knew I liked you."],
+  cat: ["Now THAT'S a masterpiece.", "Ah, a self-portrait. Accurate.", "Handsome devil. Who is that?",
+        "Finally, a worthy subject."],
+  busy: ["Somebody's been busy. Snack break?", "You've been drawing a while. Have you considered petting me instead?"],
+  full: ["You used ALL the paper. Where am I supposed to nap now?", "So much art. So little space for me."],
+  empty: ["Minimalist. Or lazy. Hard to tell.", "Is it invisible art? Very deep."],
+  rainbow: ["So many colors! A rainbow sneezed on it. I love it.", "That's a lot of colors. Are you okay?"],
+  colour: {
+    black: ["Very noir. Very moody. Very me.", "All black? Like my soul at 3am zoomies."],
+    pink: ["Pink! The color of my nose. Excellent taste."],
+    red: ["Red... like the laser dot. I'M SO READY."],
+    blue: ["Blue, like how I feel when the food bowl is empty."],
+    yellow: ["Yellow, like my favourite sunbeam. Approved."],
+    orange: ["Orange cat energy detected. One brain cell, fully engaged."],
+    green: ["Green. Is that catnip? Please say it's catnip."],
+    purple: ["Purple. Fancy. Royal. Like me."],
+    brown: ["Brown... let's not talk about what that looks like."],
+    teal: ["Teal. Fishy colors. I'm interested."],
+  },
+  font: {
+    Arial: ["Arial. Safe. Reliable. Like a cardboard box.", "Arial? You play it safe, I see."],
+    Calibri: ["Calibri? Very 'per my last email'.", "Calibri. Smells like a team meeting."],
+    Tahoma: ["Tahoma! Vintage. I see you.", "Tahoma. Classic. Like knocking a glass off a counter."],
+    'Comic Sans': ["Comic Sans?! Bold. Chaotic. My favourite.", "Comic Sans. Graphic designers are hissing somewhere."],
+    Papyrus: ["Papyrus. Ah yes, ancient Egypt, when cats were GODS. Correct choice.",
+              "Papyrus? Are we making an avatar movie poster?"],
+  },
+  brushType: {
+    pen: ["Classic pen. Reliable. Boring. Like a dog."],
+    marker: ["Marker! Smells... interesting. *sniff sniff*"],
+    pencil: ["Pencil. Sketchy. Just like you."],
+    crayon: ["Crayons! Finally, art at my level."],
+    spray: ["Spray paint?! Are we vandals now? I'm in.", "Pssshhh. I hate that noise. Carry on."],
+    calligraphy: ["Calligraphy. Ooh, fancy. Write 'Her Majesty the Cat'."],
+    highlighter: ["Highlighter. Is this important? Is it about me?"],
+  },
+};
+
+function textLine(txt){
+  const t=txt.toLowerCase();
+  if(/\b(cat|kitty|kitten|meow)\b/.test(t)) return "You wrote about me? I'm flattered. Continue.";
+  if(/\b(dog|puppy|woof)\b/.test(t)) return "We do NOT use that word in this house.";
+  if(/\b(food|fish|tuna|treat|snack|dinner)\b/.test(t)) return "Did someone say FOOD?!";
+  if(/\b(love|cute|pretty)\b/.test(t)) return "Aww. Fine. You may pet me. Twice.";
+  if(/\b(monday|work|meeting|report|deadline)\b/.test(t)) return "Ugh, work words. I'm going back to sleep.";
+  if(txt.length>25) return "Wow, that's a lot of words. I only read 'feed the cat'.";
+  if(txt===txt.toUpperCase() && /[A-Z]/.test(txt)) return "WHY ARE WE SHOUTING. I'M SHOUTING TOO.";
+  return pick([`"${txt}"... deep. Did you mean "feed the cat"?`, ...LINES.font[fontSel.value]]);
+}
+
+// called after each action; short delay so the cat doesn't talk over itself
+function react(kind, extra){
+  stats.actions++; stats.sinceComment++; stats.tools.add(kind);
+  if(kind==='undo') stats.undos++;
+  if(kind==='eraser') stats.erases++;
+  clearTimeout(critTimer);
+  const instant = ['text','clear','cat','picker','font','brushType','savePng','resize','dark'].includes(kind);
+  if(!instant && stats.sinceComment<2 && Math.random()<0.5) return;   // don't comment on literally everything
+  critTimer=setTimeout(()=>{
+    stats.sinceComment=0;
+    if(kind==='text') return say(persona().text ? persona().text(extra) : textLine(extra));
+    if(kind==='font') return sayOne(LINES.font[extra]);
+    if(kind==='dark') return sayOne(extra ? LINES.darkOn : LINES.darkOff);
+    if(kind==='brushType') return sayOne(LINES.brushType[extra]);
+    if(kind==='undo' && stats.undos>=4){ stats.undos=0; return sayOne(LINES.manyUndo); }
+    if(LINES[kind] && Math.random()<0.55) return sayOne(LINES[kind]);
+    review(true);
+  }, instant ? 300 : 900);
+}
+
+// a full "art review" from what's on the canvas
+function review(allowGeneric){
+  const a=analyse();
+  if(a.coverage<0.005) return sayOne(LINES.empty);
+  if(a.coverage>0.55) return sayOne(LINES.full);
+  if(a.colourCount>=5) return sayOne(LINES.rainbow);
+  if(stats.actions>0 && stats.actions%25===0) return sayOne(LINES.busy);
+  const r=Math.random();
+  if(r<0.35 && a.top && LINES.colour[a.top]) return sayOne(LINES.colour[a.top]);
+  if(allowGeneric || r<0.7) return sayOne(LINES.generic);
+}
+buddy.addEventListener('click', ()=>{
+  const a=analyse();
+  if(a.coverage<0.005) return say("Rate what? There's nothing here. Draw something, human.");
+  const t=persona().review(a); lastLine=t; say(t);
+});
+
+// ---------- choose your cat ----------
+const stripes = c => `<path d="M50 33 L52 44 M60 30 L60 43 M70 33 L68 44 M22 55 L32 57 M22 63 L31 62 M98 55 L88 57 M98 63 L89 62"
+                        stroke="${c}" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+const CATS = {
+  white:   { fur:'#ffffff', marks:'', ear:'#ff8fab', eye:'#2b2b2b', line:'#2b2b2b' },
+  ginger:  { fur:'#f4a259', marks:stripes('#c8702a'), ear:'#ff8fab', eye:'#2b2b2b', line:'#2b2b2b' },
+  black:   { fur:'#2f2f33', marks:'', ear:'#8a5a6a', eye:'#ffd60a', line:'#dddddd' },
+  tabby:   { fur:'#b9b9b9', marks:stripes('#6f6f6f'), ear:'#ff8fab', eye:'#2b2b2b', line:'#2b2b2b' },
+  calico:  { fur:'#ffffff', ear:'#ff8fab', eye:'#2b2b2b', line:'#2b2b2b',
+             marks:'<ellipse cx="30" cy="35" rx="24" ry="22" fill="#f4a259"/><ellipse cx="92" cy="40" rx="20" ry="22" fill="#2f2f33"/><ellipse cx="86" cy="88" rx="16" ry="10" fill="#f4a259"/>' },
+  siamese: { fur:'#f3e5cf', ear:'#6b4a3a', eye:'#4d96ff', line:'#2b2b2b',
+             marks:'<ellipse cx="60" cy="72" rx="22" ry="20" fill="#8a6650" opacity=".85"/><path d="M20 45 L25 10 L48 32 Z M100 45 L95 10 L72 32 Z" fill="#6b4a3a"/>' },
+  tuxedo:  { fur:'#2f2f33', ear:'#8a5a6a', eye:'#9be15d', line:'#dddddd',
+             marks:'<path d="M60 52 Q44 62 40 80 Q50 100 60 100 Q70 100 80 80 Q76 62 60 52 Z" fill="#ffffff"/>' },
+};
+// face details per cat: mouth shape + accessory
+const MOUTH = {
+  normal:'M60 75 Q55 82 50 78 M60 75 Q65 82 70 78',
+  frown:'M60 75 L60 79 M50 85 Q60 77 70 85',
+  grin:'M60 75 Q55 87 47 79 M60 75 Q65 87 73 79',
+  smirk:'M60 75 Q55 80 50 78 M60 75 Q67 84 74 75',
+  prim:'M60 75 Q56 79 53 78 M60 75 Q64 79 67 78',
+  open:'M60 75 L60 77',
+};
+// eyelid overlay: covers the top of the eyes with fur so the cat looks bored / grumpy / smug
+const lids = (fur, line) => `<path d="M35 48 H55 V57 H35 Z M65 48 H85 V57 H65 Z" fill="${fur}" stroke="none"/><path d="M36 57 H54 M66 57 H84" stroke="${line}" stroke-width="2.5"/>`;
+const FACE = {
+  tuxedo:  { mouth:'smirk', eyeR:6, extra: lids('#2f2f33','#dddddd') + '<path d="M66 42 Q75 34 84 42" stroke="#dddddd" stroke-width="2.5"/><path d="M48 100 L58 104 L48 109 Z M72 100 L62 104 L72 109 Z" fill="#e63946" stroke="#2b2b2b" stroke-width="1.5"/><circle cx="60" cy="104" r="3" fill="#e63946" stroke="#2b2b2b" stroke-width="1.5"/>' },
+  tabby:   { mouth:'frown', eyeR:6, extra: lids('#b9b9b9','#2b2b2b') + '<path d="M36 46 L53 52 M84 46 L67 52" stroke-width="3"/>' },
+  ginger:  { mouth:'grin', eyeR:0, extra:'<path d="M38 61 Q45 50 52 61 M68 61 Q75 50 82 61" stroke-width="3"/><ellipse cx="38" cy="70" rx="7" ry="4" fill="#ff6b8a" stroke="none" opacity=".6"/><ellipse cx="82" cy="70" rx="7" ry="4" fill="#ff6b8a" stroke="none" opacity=".6"/>' },
+  siamese: { mouth:'open', eyeR:8.5, extra:'<circle cx="47" cy="55" r="2.2" fill="#fff" stroke="none"/><circle cx="77" cy="55" r="2.2" fill="#fff" stroke="none"/><ellipse cx="60" cy="82" rx="4.5" ry="5.5" fill="#8a3b4a" stroke="#2b2b2b" stroke-width="1.5"/>' },
+  black:   { mouth:'normal', eyeR:0, extra:'<path d="M38 56 Q45 63 52 56 M68 56 Q75 63 82 56" stroke-width="3"/><path d="M32 22 Q60 -2 92 20 Q88 12 60 8 Q34 10 32 22 Z" fill="#6b4ea2" stroke="#2b2b2b" stroke-width="1.5"/><circle cx="60" cy="6" r="3" fill="#6b4ea2" stroke="#2b2b2b" stroke-width="1.5"/>' },
+  white:   { mouth:'prim', eyeR:5, extra: lids('#ffffff','#2b2b2b') + '<path d="M38 57 L35 52 M45 57 L45 51 M52 57 L55 52 M68 57 L65 52 M75 57 L75 51 M82 57 L85 52" stroke-width="1.8"/><circle cx="75" cy="58" r="10" stroke="#d4a017" stroke-width="2.5"/><path d="M85 60 Q92 75 86 90" stroke="#d4a017" stroke-width="1.5"/><path d="M40 20 L44 8 L50 16 L56 6 L60 16 L66 8 L70 20 Z" fill="#ffd60a" stroke="#2b2b2b" stroke-width="1.5" transform="translate(0,6) scale(1) "/>' },
+  calico:  { mouth:'grin', eyeR:7.5, extra:'<path d="M16 50 Q14 14 60 12 Q106 14 104 50" stroke="#2b2b2b" stroke-width="4"/><rect x="10" y="46" width="10" height="16" rx="4" fill="#4d96ff" stroke="#2b2b2b" stroke-width="1.5"/><rect x="100" y="46" width="10" height="16" rx="4" fill="#4d96ff" stroke="#2b2b2b" stroke-width="1.5"/><path d="M15 60 Q22 82 42 84" stroke="#2b2b2b" stroke-width="2"/><circle cx="44" cy="84" r="3.5" fill="#2b2b2b"/>' },
+};
+
+// ---------- personalities ----------
+// group related events so a cat can answer with one pool for "any shape", "any selection", etc.
+const GROUP = { rect:'shape', roundrect:'shape', ellipse:'shape', triangle:'shape', line:'shape', arrow:'shape',
+                select:'select', move:'select', delete:'select', paste:'select', copy:'select',
+                darkOn:'dark', darkOff:'dark', manyUndo:'undo' };
+const POOL_KEY = new Map();
+for(const [k,v] of Object.entries(LINES)){
+  if(Array.isArray(v)) POOL_KEY.set(v,k);
+  else for(const [k2,v2] of Object.entries(v)) POOL_KEY.set(v2, k+'.'+k2);
+}
+const rnd = (a,b,dp=0)=> (Math.random()*(b-a)+a).toFixed(dp);
+
+// Mochi only speaks meow; the louder the moment, the louder the meow
+function meow(level){
+  level=Math.max(1,Math.min(5,level));
+  if(level===1) return pick(['mew.','mew?','...mrp.','*slow blink*','mew~','m.']);
+  if(level===2) return pick(['Meow.','Meow meow.','Mrrrow?','Mrrp! Meow.','Meow~ *purr*','Mew mew meow.']);
+  if(level===3) return pick(['MEOW! Meow meow!','Mrrraaow! MEOW!','MEOW MEOW! *tail swish*','Meeeoooow!!','MRRP?! Meow!']);
+  const n=level===5?4:2, r=()=>Math.floor(Math.random()*3);
+  return `M${'R'.repeat(n+r())}${'A'.repeat(n+1+r())}${'O'.repeat(n+r())}W${'!'.repeat(n+1+r())}`
+       + pick(['',' *knocks over your water*',' *zoomies*',' *HISS*',' *falls off the desk*',' *stares into your soul*']);
+}
+const MEOW_LEVEL = { brush:1, eraser:1, picker:1, empty:1, idle:1, shape:2, select:2, font:2, brushType:2, colour:2, undo:2,
+                     dark:2, resize:2, copy:2, generic:2, fill:3, rainbow:3, savePng:3, back:3, busy:3, paste:3, delete:3,
+                     cat:4, full:4, manyUndo:4, clear:5 };
+
+const PERSONAS = {
+  // ----- Tux: the original sarcastic critic -----
+  tuxedo: { shared:true,
+    hello:"Tux here. I've put on my bow tie to judge you properly.",
+    text: txt => textLine(txt),
+    review: a => { const s=rnd(5,9,1); return pick([`Official review: ${s}/10. Points deducted for lack of fish.`,
+      `${s}/10. I've had naps more interesting, but not by much.`, `${s} paws out of 10. Would hang on the fridge. Facing the wall.`,
+      `${s}/10. The judges (me) are impressed. Slightly. Don't let it go to your head.`]); } },
+
+  // ----- Grumbles: grumpy old tabby -----
+  tabby: {
+    hello:"Grumbles. Yes, I'm awake. No, I'm not happy about it.",
+    lines:{
+      generic:["Hmph.","No.","I've seen better scribbles on a litter tray.","Why. Why would you do that.","Back in my day we drew with our claws. On the sofa.",
+               "Wake me when it's good.","I'm not angry. I'm just disappointed. Also angry.","Ugh. Fine. Whatever.","That's not art. That's a cry for help.",
+               "Do you have to draw so LOUDLY?"],
+      brush:["Squiggle, squiggle. Riveting.","Your lines wobble like my knees. And I'm 14."],
+      shape:["Shapes. Great. Geometry. My favourite thing. (It isn't.)","A shape. How original. I've never seen one of those. Ever. Hmph.",
+             "Is it supposed to be crooked or are you just like that?"],
+      fill:["Oh good, more color. Just what this needed. Not.","You spilled paint. I'm not cleaning that up."],
+      eraser:["Good. Erase more. Erase all of it.","Finally, an improvement."],
+      undo:["Undo it ALL while you're at it.","Mistakes. So many mistakes. Typical."],
+      clear:["Best thing you've drawn all day.","Ahh. Peace and quiet. Leave it like that."],
+      cat:["That's not what a cat looks like. I would know. Hmph.","Who's that ugly fellow? ...Oh. It's supposed to be me? Rude."],
+      colour:["Too bright. Everything's too bright.","Who picked that color? Was it you? Of course it was."],
+      rainbow:["Too many colors. My eyes hurt. I'm going back to bed."],
+      font:["A font. Wonderful. Words. Even more to judge."],
+      brushType:["New brush, same old mess."],
+      select:["Moving it won't make it better.","Shuffling junk around. Like my owner does with the furniture."],
+      savePng:["You're SAVING that? On purpose?","Fine, save it. Future you will be embarrassed."],
+      dark:["Dark mode. Finally, something sensible.","Lights, no lights. Make up your mind."],
+      idle:["Good. Stay still. Don't draw anything. Perfect.","Oh, you stopped. Best five minutes of my day."],
+      back:["Oh. You're back. Great. Fantastic. Hmph."],
+      empty:["Nothing on the page. My favourite drawing so far."],
+      full:["You've covered everything. Where am I supposed to sulk now?"],
+      busy:["Are you EVER going to stop? Some of us are trying to nap."],
+      picker:["Stealing colors. Can't even pick your own."],
+      resize:["Bigger canvas, bigger problems."],
+    },
+    text: txt => /cat|kitty/i.test(txt) ? "Don't write about me. I didn't consent to this." :
+                 /dog/i.test(txt) ? "A DOG?! In MY house?! That's it, I'm leaving. (I'm not leaving. Food's here.)" :
+                 pick([`"${txt}"? Hmph. I've read better on a cereal box.`, "Words. Ugh. Can't you just draw a fish?", "Spelling's fine. Everything else isn't."]),
+    review: a => { const s=rnd(1,5); return pick([`${s}/10. And I'm being generous because I'm tired.`,
+      `${s} out of 10. Would not sit on it.`, `${s}/10. Mostly for effort. Mostly.`, `I give it a ${s}. Now let me sleep.`]); },
+  },
+
+  // ----- Sunny: happy, loves everything -----
+  ginger: {
+    hello:"HI!!! I'm Sunny! I already love everything you're going to draw!!",
+    lines:{
+      generic:["WOW! Amazing!!","I love it SO much!!","You're the best artist in the WHOLE house!","Best. Drawing. EVER!",
+               "This makes my tail go all fluffy with joy!","Can I lick it? It looks delicious!","You're doing GREAT! Keep going!!",
+               "Ooooh! Is it for me?! It's for me!!","*happy chirps* *happy chirps*"],
+      brush:["Wiggly lines! My favourite kind of lines!","Wheee! Look at it go!"],
+      shape:["A SHAPE! I love shapes! I love YOU!","So perfect! Like a little sunbeam!","That's the best shape I've ever seen!!"],
+      fill:["Splash! So much color! So much JOY!","You filled it in! It's like a warm blanket!"],
+      eraser:["Erasing is fine! Everything's fine! You're doing great!","Oopsie! No problem! Try again!"],
+      undo:["Undo! That's ok! Practice makes purrfect!","Everybody makes mistakes! Even me! I ate a sock once!"],
+      clear:["A fresh start!! Like a brand-new morning!!","Clean page! Ooh, what's next?!"],
+      cat:["IT'S A KITTY!!! I LOVE IT!!!","A friend!!! Hi friend!!!"],
+      colour:["Pretty color!! Like a sunbeam!","That color makes me want to roll around!"],
+      rainbow:["RAINBOW!!! Best day EVER!!!"],
+      font:["Ooh, fancy letters! So pretty!"],
+      brushType:["New brush! Yay!! Let's goooo!"],
+      select:["Wheee, moving things around! Like playing!","Ooh, where's it going?! Adventure!"],
+      savePng:["Saving it! We'll keep it FOREVER!","Yay! Put it on the fridge! Put it EVERYWHERE!"],
+      dark:["Cosy mode!! Snuggle time!","Lights on! Hello world!!"],
+      idle:["*stares at you lovingly* Take your time!!","Are you thinking? I love when you think!"],
+      back:["YOU'RE BACK!!! I missed you SO much!!!"],
+      empty:["Blank page! So much possibility!!"],
+      full:["You filled the whole page! You're unstoppable!!"],
+      busy:["You've drawn SO much! I'm so proud of you!"],
+      picker:["Ooh, picking colors! Smart!!"],
+      resize:["More space! More art! More fun!!"],
+    },
+    text: txt => /dog/i.test(txt) ? "A doggy?! I love doggies too! I love everybody!!" :
+                 pick([`"${txt}"!!! Best words ever!!`, "You can WRITE?! You're so clever!!", `I read "${txt}" and now I'm happy!!`]),
+    review: a => { const s=rnd(10,12); return pick([`${s}/10!!! Best thing EVER! (Everything is the best thing ever!)`,
+      `${s} out of 10!! I'd give more but I can only count to ${s}!`, `${s}/10!!! Can we frame it?! Can we?!`]); },
+  },
+
+  // ----- Mochi: only speaks meow, at different volumes -----
+  siamese: {
+    hello:"Mrrrow? MEOW. *stares*",
+    speak: key => meow(MEOW_LEVEL[key] || MEOW_LEVEL[key.split('.')[0]] || MEOW_LEVEL[GROUP[key]] || 2),
+    text: txt => /cat|meow|mochi/i.test(txt) ? "*purrrrrrr* ...meow." : /dog/i.test(txt) ? "HSSSSSS!!! " + meow(5) : meow(Math.ceil(txt.length/8)),
+    review: a => { const s=+rnd(1,5); return meow(s) + '\n' + '🐾'.repeat(s) + '🤍'.repeat(5-s); },
+  },
+
+  // ----- Basho: speaks only in haiku -----
+  black: {
+    hello:"I am Basho, cat.\nI speak in seventeen beats.\nDraw, and I shall write.",
+    lines:{
+      generic:["One line on the page —\nthe cat watches, says nothing.\nThe moon understands.",
+               "Ink upon the white.\nIs it a fish or a hat?\nNo one knows. Not you.",
+               "Autumn wind passes.\nYour drawing trembles a bit.\nSo does my patience.",
+               "A brush in your hand.\nA nap in my heavy heart.\nBoth will end in time.",
+               "Silent old pond, splash.\nA frog leaps into water.\nThis is not a frog."],
+      shape:["Corners meet corners.\nThe box waits for a cat now.\nI will sit in it.",
+             "Round as the full moon,\nround as my empty dish is.\nFeed me, artist. Now."],
+      fill:["Color floods the field\nlike spring rain upon the hills.\nAlso, on my paw."],
+      eraser:["What was drawn is gone.\nLike cherry blossoms. Like mice.\nNothing stays. Except me."],
+      undo:["Step back into time.\nThe mistake was never made.\nI saw it. I know."],
+      clear:["Empty white snowfield.\nAll your work has drifted off.\nPeace. Finally. Peace."],
+      cat:["A cat on the page.\nShadow cat, paper whiskers.\nShe has my good side."],
+      colour:["This color, like dusk.\nPurple shadows, sleepy eyes.\nI will nap in it."],
+      rainbow:["Seven colors bloom.\nThe rainbow fell on your page.\nIt's a lot, honestly."],
+      font:["Letters, neatly set.\nThe font whispers its own name.\nI prefer pawprints."],
+      brushType:["New brush in your paw.\nSame old hand, same old wobble.\nThe brush is not why."],
+      select:["Lifted from its place,\nthe drawing drifts like a leaf.\nPut it down. It's fine."],
+      savePng:["Saved for all time now,\nlike a fossil in amber.\nFuture you will cringe."],
+      dark:["Darkness falls softly.\nThe screen becomes my night sky.\nNow I am at home.",
+            "Light floods the dark room.\nMy pupils, two thin black lines.\nWhy. Why would you do this."],
+      idle:["Five minutes of still.\nThe cursor rests, the cat waits.\nIs this art? Or sleep?"],
+      back:["You return at last,\nlike geese in the spring season.\nI did not miss you."],
+      empty:["Blank page, empty bowl.\nTwo things that make a cat sad.\nFix at least the bowl."],
+      full:["No white space remains.\nWhere will the poet now sit?\nOn your keyboard. Yes."],
+      busy:["So many strokes now,\nlike rain upon a tin roof.\nRest your hand. Pet me."],
+      picker:["You took that color\nthe way I take your warm seat.\nQuietly. Fully."],
+      resize:["The world grows larger.\nThe page stretches like a cat\nafter a long nap."],
+    },
+    text: txt => `"${txt.slice(0,22)}${txt.length>22?'…':''}" —\nyour words sit upon the page.\nI read only "fish".`,
+    review: a => { const s=rnd(3,10); return `Count the stars: ${s}.\nThe critic yawns, then nods once.\nThe fridge awaits it.`; },
+  },
+
+  // ----- Duchess: posh aristocrat snob -----
+  white: {
+    hello:"Duchess Whiskerton the Third. You may address me as 'Your Grace'. Do try not to bore me.",
+    lines:{
+      generic:["How... quaint.","Darling, no.","One has seen finer work in the servants' quarters.","Mm. It's giving 'gift shop'.",
+               "I shall pretend I didn't see that. For your sake.","Charming. In the way a puddle is charming.",
+               "One's ancestors sat on Renaissance paintings. This is... a step down.","Is this what the commoners call 'art'?",
+               "*adjusts monocle* ...No. Still bad."],
+      brush:["Such... enthusiastic brushwork.","Darling, a brush is held, not wrestled."],
+      shape:["A shape. How terribly middle-class.","Geometry. One's tutor covered that in kittenhood.","Lopsided. Like the Earl's whiskers."],
+      fill:["Bucket fill. How very... efficient. Peasant-efficient."],
+      eraser:["Yes, remove it. Discreetly. Nobody need know."],
+      undo:["One always says undo. One never says sorry."],
+      clear:["A clean slate. Finally, something tasteful."],
+      cat:["Is that meant to be a cat? One is offended on behalf of all cats.","A portrait of me? It lacks... majesty."],
+      colour:["That color. Bold. Common, but bold.","One does not wear that color after Labour Day."],
+      rainbow:["So many colors. How very... carnival."],
+      font:{ Papyrus:["Papyrus. One is going to faint."], 'Comic Sans':["Comic Sans?! Fetch my smelling salts."] },
+      brushType:["A new brush won't fix breeding, darling."],
+      select:["Rearranging the furniture? Do call the staff next time."],
+      savePng:["Saving it? How sentimental. And misguided."],
+      dark:["Candlelight mode. Very old-money.","Lights. How garish."],
+      idle:["Have you stopped? Good. One was getting a headache."],
+      back:["Ah. You've returned. One had almost forgotten your face. Almost."],
+      empty:["Empty. Minimalist. One approves, for once."],
+      full:["Every inch covered. How... maximalist. How American."],
+      busy:["Do pace yourself, darling. Perspiration is unbecoming."],
+      picker:["Borrowing colors? One simply has them delivered."],
+      resize:["A larger canvas. For a larger mistake."],
+    },
+    text: txt => /dog/i.test(txt) ? "One does NOT mention that creature in the drawing room." :
+                 /comic|papyrus/i.test(fontSel.value) ? `"${txt}" in ${fontSel.value}? One is going to faint.` :
+                 pick([`"${txt}". Hm. One's butler writes more eloquently. And he's a hamster.`, `How droll. "${txt}". Truly, the words of a commoner.`]),
+    review: a => { const s=rnd(2,6,1); return pick([`One awards it ${s} out of 10. One is being charitable. It's the holidays.`,
+      `${s}/10. Suitable for the servants' bathroom.`, `${s} out of 10, darling. Do try harder. Or don't. One will nap regardless.`]); },
+  },
+
+  // ----- Pepper: over-the-top sports commentator -----
+  calico: {
+    hello:"GOOOOD EVENING, DOODLE FANS! Pepper here, courtside! Let's get ready to SCRIBBLE!",
+    lines:{
+      generic:["AND THE CROWD GOES WILD!!!","What a play! WHAT A PLAY!","Unbelievable scenes here at the canvas!",
+               "The artist is ON FIRE tonight, folks!","Nobody saw that coming! Not even the instant replay!",
+               "That's going straight to the highlight reel!","Bold strategy from the artist. Let's see if it pays off!"],
+      brush:["Smooth stroke down the left side — and she's still going! Incredible stamina!","A squiggle! A daring squiggle! The judges are on their feet!"],
+      shape:["SHE SHOOTS... A SHAPE! IT'S GOOD! IT'S GOOD!","A textbook shape, folks. They'll be teaching that one at shape school!",
+             "Corner to corner, what precision! You can't coach that!"],
+      fill:["BUCKET FILL! From DOWNTOWN! Nothing but canvas!","Floods the zone with color! The defense had no answer!"],
+      eraser:["Oh, she's taking that one back! Video review confirms: it's GONE!"],
+      undo:["UNDO! The ref waves it off! We go back to the previous play!"],
+      manyUndo:["That's another undo! She's burning through her timeouts, folks!"],
+      clear:["She's cleared the board!! FULL RESET! What a bold call from the coaching staff!"],
+      cat:["A CAT! A CAT! The stadium is on its feet for the cat!","Hall of Fame material right there! That cat is going in the record books!"],
+      colour:["Switching to a new color — tactical substitution from the bench!","What a color choice! The analysts are stunned!"],
+      rainbow:["A full RAINBOW offence! We haven't seen this since the '98 finals!"],
+      font:["New font coming in off the bench — fresh legs!"],
+      brushType:["Equipment change on the field! She's switching brushes!"],
+      select:["She picks it up — she's moving — she's DRAGGING IT ACROSS THE PAGE! Incredible footwork!","A trade! That piece is moving to a new team!"],
+      savePng:["AND THAT'S IN THE BOOKS! Final result SAVED! What a game!"],
+      dark:["Night game, folks! The floodlights are OFF!","Day game! Someone get the sunscreen!"],
+      idle:["We seem to have a delay on the field... artist's taking a long timeout here.","Still nothing from the artist. I'll fill the time: did you know cats sleep 16 hours a day?"],
+      back:["AND SHE'S BACK ON THE FIELD! The crowd erupts!"],
+      empty:["Scoreless so far. Both teams feeling each other out."],
+      full:["Not a single white spot left! Total domination of the field!"],
+      busy:["The stats are in: that is a LOT of strokes. Record-breaking pace!"],
+      picker:["She's scouting the opposition's colors! Smart, smart play!"],
+      resize:["They've expanded the stadium! More seats, more ART!"],
+    },
+    text: txt => /cat/i.test(txt) ? `"${txt}"! She's writing about the MVP! That's ME, folks!` :
+                 pick([`AND SHE WRITES "${txt.toUpperCase()}"!!! UNBELIEVABLE!`, `"${txt}" — what a statement! The press box is going crazy!`]),
+    review: a => { const s=rnd(6,10,1); return pick([`The judges' scores are in... ${s}!!! A personal best!`,
+      `FINAL SCORE: ${s} out of 10! Post-game interview in five minutes!`, `${s}/10 from the judges! That's a podium finish, folks!`]); },
+  },
+};
+const catSel=document.getElementById('catType');
+function persona(){ return PERSONAS[catSel.value] || PERSONAS.tuxedo; }
+function setCat(kind){
+  if(!CATS[kind]) kind='tuxedo';
+  const c=CATS[kind], f=FACE[kind];
+  document.getElementById('catBody').setAttribute('fill', c.fur);
+  document.getElementById('catMarks').innerHTML=c.marks;
+  document.getElementById('catEars').setAttribute('fill', c.ear);
+  buddy.querySelectorAll('.pupil').forEach(p=>{ p.setAttribute('fill', c.eye); p.setAttribute('r', f.eyeR); });
+  document.getElementById('catMouth').setAttribute('d', MOUTH[f.mouth]);
+  document.getElementById('catExtra').innerHTML=f.extra;
+  // tuxedo has a white muzzle, so its mouth/whiskers need dark lines
+  buddy.querySelectorAll('.catLine').forEach(l=>l.setAttribute('stroke', kind==='tuxedo' ? '#2b2b2b' : c.line));
+  catSel.value=kind;
+  try{ localStorage.setItem('doodlecat-cat', kind); }catch(_){}
+}
+catSel.onchange = ()=>{ setCat(catSel.value); lastLine=''; say(persona().hello); };
+setCat('tuxedo');
+try{ const saved=localStorage.getItem('doodlecat-cat'); if(saved && CATS[saved]) setCat(saved); }catch(_){}
+
+// idle check: the cat notices when you stop drawing, and when you come back to the tab
+let lastActive=Date.now(), idleTeased=false, hiddenAt=null;
+['pointerdown','keydown'].forEach(ev=>window.addEventListener(ev, ()=>{ lastActive=Date.now(); idleTeased=false; }));
+setInterval(()=>{
+  if(document.hidden || idleTeased) return;
+  if(Date.now()-lastActive > 5*60*1000){ idleTeased=true; sayOne(LINES.idle); }
+}, 20000);
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ hiddenAt=Date.now(); return; }
+  if(hiddenAt && Date.now()-hiddenAt > 2*60*1000) setTimeout(()=>sayOne(LINES.back), 400);
+  hiddenAt=null;
+});
+
+fitZoom(); drawSizePreview(); updateStatus();
+window.addEventListener('resize', ()=>{ if(sizeSel.value==='fit' || zoom<1) fitZoom(); });
+setTimeout(()=>say("Hi! Draw something. I'll be... honest."), 500);
+</script>
+</body>
+</html>
