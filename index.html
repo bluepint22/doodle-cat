@@ -8,17 +8,28 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Doodle Cat">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+  // runs before the page draws, so the phone layout is right from the first frame
+  // Phones get the compact layout. The full toolbar shows only on computers, or when the phone browser's
+  // "Desktop site" box is ticked (that makes the browser report itself as a computer).
+  // The 🖥 / 📱 button overrides this and is remembered.
+  (function(){
+    var ua=navigator.userAgent, mobile=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPod|Mobile/i.test(ua);
+    var mode=(mobile||window.innerWidth<=700)?'phone':'full';
+    try{ mode=localStorage.getItem('doodlecat-layout')||mode; }catch(e){}
+    if(mode==='phone') document.documentElement.classList.add('phone'); })();
+</script>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <title>Doodle Cat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=block" rel="stylesheet">
 <style>
   :root { --ink:#2b2b2b; --paper:#fffdf6; --accent:#ff8fab; --bg:#f3efe4; --panel:#ffffff; --sepc:#ddd; }
   body.dark { --ink:#e8e3d6; --bg:#1e1f24; --panel:#2c2e35; --sepc:#555; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:"Comic Sans MS","Comic Neue","Chalkboard SE",system-ui,sans-serif; transition:background .3s;
+  body { margin:0; font-family:"Comic Neue","Comic Sans MS","Chalkboard SE",system-ui,sans-serif; transition:background .3s;
          background:var(--bg); color:var(--ink); display:flex; flex-direction:column; align-items:center; min-height:100vh; }
   h1 { margin:16px 0 4px; font-size:2.2rem; }
   p.sub { margin:0 0 12px; opacity:.7; }
@@ -59,36 +70,34 @@
   #moreOpts, .actions { display:contents; }
   .mobileOnly { display:none; }
   /* ---------- phones ---------- */
-  @media (max-width: 700px) {
-    h1 { font-size:1.5rem; margin:8px 0 6px; }
-    p.sub, footer { display:none; }
-    .toolbar { gap:5px; padding:6px; border-radius:12px; margin-bottom:8px; max-width:98vw; box-shadow:3px 3px 0 var(--ink); }
-    button { padding:5px 8px; font-size:.95rem; box-shadow:1.5px 1.5px 0 var(--ink); }
-    .lbl, .sep { display:none; }
-    #catLabel { display:none; }
-    #moreOpts #catLabel { display:flex; width:100%; justify-content:center; }
-    #moreOpts #catType { max-width:none; }
-    #tools { display:none !important; }
-    #tools.open { display:flex !important; gap:5px !important; justify-content:center; width:100%; order:10;
-                  border-top:2px dashed var(--sepc); padding-top:8px; }
-    #moreOpts.open { order:11; }
-    .toolbar { position:sticky; top:4px; z-index:30; }
-    #tools button { min-width:38px; min-height:38px; }
-    .mobileOnly { display:inline-block; }
-    #moreOpts { display:none; }
-    #moreOpts.open { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; width:100%;
-                     border-top:2px dashed var(--sepc); padding-top:8px; }
-    .actions { display:flex; gap:5px; }
-    #catType { max-width:150px; }
-    label { font-size:.85rem; }
-    input[type=range] { width:90px; }
-    .scroller { max-width:98vw; max-height:62vh; padding:0 5px 5px 0; }
-    canvas#pad, canvas#overlay { border-radius:10px; }
-    canvas#pad { box-shadow:3px 3px 0 var(--ink); }
-    #status { min-width:0; max-width:96vw; font-size:.7rem; margin-top:12px; padding:4px 8px; }
-    #buddy { width:72px; right:-4px; bottom:-8px; }
-    #meow { right:62px; bottom:52px; max-width:62vw; font-size:.85rem; padding:6px 10px; }
-  }
+  html.phone h1 { font-size:1.5rem; margin:8px 0 6px; }
+  html.phone p.sub, html.phone footer { display:none; }
+  html.phone .toolbar { gap:5px; padding:6px; border-radius:12px; margin-bottom:8px; max-width:98vw; box-shadow:3px 3px 0 var(--ink); }
+  html.phone button { padding:5px 8px; font-size:.95rem; box-shadow:1.5px 1.5px 0 var(--ink); }
+  html.phone .lbl, html.phone .sep { display:none; }
+  html.phone #catLabel { display:none; }
+  html.phone #moreOpts #catLabel { display:flex; width:100%; justify-content:center; }
+  html.phone #moreOpts #catType { max-width:none; }
+  html.phone #tools { display:none !important; }
+  html.phone #tools.open { display:flex !important; gap:5px !important; justify-content:center; width:100%; order:10;
+                border-top:2px dashed var(--sepc); padding-top:8px; }
+  html.phone #moreOpts.open { order:11; }
+  html.phone .toolbar { position:sticky; top:4px; z-index:30; }
+  html.phone #tools button { min-width:38px; min-height:38px; }
+  html.phone .mobileOnly { display:inline-block; }
+  html.phone #moreOpts { display:none; }
+  html.phone #moreOpts.open { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; align-items:center; width:100%;
+                   border-top:2px dashed var(--sepc); padding-top:8px; }
+  html.phone .actions { display:flex; gap:5px; }
+  html.phone #catType { max-width:150px; }
+  html.phone label { font-size:.85rem; }
+  html.phone input[type=range] { width:90px; }
+  html.phone .scroller { max-width:98vw; max-height:62vh; padding:0 5px 5px 0; }
+  html.phone canvas#pad, html.phone canvas#overlay { border-radius:10px; }
+  html.phone canvas#pad { box-shadow:3px 3px 0 var(--ink); }
+  html.phone #status { min-width:0; max-width:96vw; font-size:.7rem; margin-top:12px; padding:4px 8px; }
+  html.phone #buddy { width:72px; right:-4px; bottom:-8px; }
+  html.phone #meow { right:62px; bottom:52px; max-width:62vw; font-size:.85rem; padding:6px 10px; }
 </style>
 </head>
 <body>
@@ -176,6 +185,8 @@
       <button id="clear" title="Clear">🗑<span class="lbl"> Clear</span></button>
       <button id="save" title="Save PNG">💾<span class="lbl"> Save PNG</span></button>
       <button id="darkBtn" title="Dark mode">🌙</button>
+      <button id="layoutBtn" title="Switch layout">🖥</button>
+      <button id="installBtn" class="primary" style="display:none" title="Install Doodle Cat on this device">📲 Install</button>
     </span>
   </div>
 
@@ -220,6 +231,7 @@ function grab(){ return ctx.getImageData(0,0,cv.width,cv.height); }
 function snapshot(){ history.push(grab()); if(history.length>40) history.shift(); redoStack.length=0; }
 
 // tools
+function isPhone(){ return document.documentElement.classList.contains('phone'); }
 const toolBtns = document.querySelectorAll('#tools button');
 toolBtns.forEach(b=>{ const t=b.textContent.trim(), i=t.indexOf(' ');
   if(i>0){ b.textContent=t.slice(0,i); const l=document.createElement('span'); l.className='lbl'; l.textContent=t.slice(i); b.appendChild(l); } });
@@ -234,8 +246,8 @@ function openDrawer(which){
 moreBtn.onclick = ()=> openDrawer('more');
 toolsBtn.onclick = ()=> openDrawer('tools');
 // on a phone, picking a tool closes the drawer; the cat chooser lives in Options
-toolBtns.forEach(b=> b.addEventListener('click', ()=>{ if(window.innerWidth<=700) openDrawer(null); }));
-if(window.innerWidth<=700) moreOpts.prepend(document.getElementById('catLabel'));
+toolBtns.forEach(b=> b.addEventListener('click', ()=>{ if(isPhone()) openDrawer(null); }));
+if(isPhone()) moreOpts.prepend(document.getElementById('catLabel'));
 function setTool(t){ if(t!=='lasso') commitSel();
   tool=t; toolBtns.forEach(b=>b.classList.toggle('on', b.dataset.tool===t));
   cv.style.cursor = t==='fill' ? 'cell' : t==='picker' ? 'copy' : t==='text' ? 'text' : t==='eraser' ? 'none' : 'crosshair';
@@ -315,7 +327,6 @@ scroller.addEventListener('wheel', e=>{ if(!(e.ctrlKey||e.metaKey)) return; e.pr
 
 // ---------- canvas size (keeps your drawing) ----------
 const sizeSel=document.getElementById('canvasSize');
-const isPhone = ()=> window.innerWidth <= 700;
 function fitDims(){ return isPhone()
   ? [Math.floor(window.innerWidth*0.98-14), Math.floor(window.innerHeight*0.62-14)]
   : [Math.floor(window.innerWidth*0.95-24), Math.floor(window.innerHeight*0.72-24)]; }
@@ -490,7 +501,7 @@ function selectAll(){ commitSel(); liftSel([[0,0],[cv.width,0],[cv.width,cv.heig
 
 // ---------- text tool ----------
 const FONTS = { Arial:'Arial, Helvetica, sans-serif', Calibri:'Calibri, Carlito, "Segoe UI", sans-serif', Tahoma:'Tahoma, Verdana, Geneva, sans-serif',
-                'Comic Sans':'"Comic Sans MS", "Comic Sans", "Comic Neue", "Chalkboard SE", sans-serif',
+                'Comic Sans':'"Comic Neue", "Comic Sans MS", "Comic Sans", "Chalkboard SE", sans-serif',
                 Papyrus:'Papyrus, "Herculanum", serif' };
 const fontSel=document.getElementById('font'), fontSizeIn=document.getElementById('fontSize'),
       boldBox=document.getElementById('bold'), italicBox=document.getElementById('italic');
@@ -661,7 +672,7 @@ function sparkle(x,y,r,col){ ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.lineCap
   ctx.moveTo(x-r,y); ctx.lineTo(x+r,y); ctx.moveTo(x,y-r); ctx.lineTo(x,y+r);
   ctx.moveTo(x-r*.5,y-r*.5); ctx.lineTo(x+r*.5,y+r*.5); ctx.moveTo(x+r*.5,y-r*.5); ctx.lineTo(x-r*.5,y+r*.5); ctx.stroke(); }
 function doodleText(txt,x,y,px,col,rot=0){ ctx.save(); ctx.translate(x,y); ctx.rotate(rot);
-  ctx.font=`bold ${px}px "Comic Sans MS","Comic Neue","Chalkboard SE",sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font=`bold ${px}px "Comic Neue","Comic Sans MS","Chalkboard SE",sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.lineWidth=5; ctx.strokeStyle='#fff'; ctx.strokeText(txt,0,0); ctx.fillStyle=col; ctx.fillText(txt,0,0); ctx.restore(); }
 function bubble(x,y,w,h,tailX,tailY){ const b=[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x+10,y+h/2],[tailX,tailY],[x-10,y+h/2],[x-w/2,y+h/2]];
   fillShape(b,'#fff'); sketchPath(b,true,3,'#2b2b2b'); }
@@ -1359,6 +1370,28 @@ document.addEventListener('visibilitychange', ()=>{
 // phones start with a canvas that fills the screen instead of a tiny zoomed-out one
 if(isPhone()){ sizeSel.value='fit'; prevSize='fit'; const [w,h]=fitDims(); resizeCanvas(Math.max(200,w), Math.max(240,h)); }
 fitZoom(); drawSizePreview(); updateStatus();
+
+// ---------- layout switch (compact phone toolbar <-> full toolbar) ----------
+const layoutBtn=document.getElementById('layoutBtn');
+layoutBtn.textContent = isPhone() ? '🖥' : '📱';
+layoutBtn.title = isPhone() ? 'Show the full toolbar' : 'Compact (phone) toolbar';
+layoutBtn.onclick = ()=>{ try{ localStorage.setItem('doodlecat-layout', isPhone() ? 'full' : 'phone'); }catch(_){} location.reload(); };
+
+// ---------- "Install" button ----------
+// Android/desktop Chrome & Edge fire beforeinstallprompt when the app can be installed; iPhone needs Share → Add to Home Screen
+const installBtn=document.getElementById('installBtn');
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredInstall=e; if(!standalone) installBtn.style.display=''; });
+if(isIOS && !standalone) installBtn.style.display='';
+installBtn.onclick = async ()=>{
+  if(deferredInstall){ deferredInstall.prompt(); const r=await deferredInstall.userChoice; deferredInstall=null;
+    if(r.outcome==='accepted'){ installBtn.style.display='none'; say("Installed! Now I live in your phone. Rent-free."); } }
+  else if(isIOS) say("On iPhone: tap the Share button ⬆️ at the bottom, then 'Add to Home Screen'.");
+  else say("Open the browser menu ⋮ and choose 'Install app' or 'Add to Home screen'.");
+};
+window.addEventListener('appinstalled', ()=>{ installBtn.style.display='none'; });
 
 // installable app: register the offline service worker (only works over https, e.g. GitHub Pages)
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('./sw.js').catch(()=>{});

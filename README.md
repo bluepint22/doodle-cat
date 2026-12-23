@@ -25,7 +25,7 @@ A paint app with a cat critic in the corner. Pick one of 7 cats, each with its o
 - Undo and redo (Ctrl+Z, Ctrl+Y), zoom (Ctrl+scroll or −/+/Fit), canvas size, dark mode, Save PNG
 - The dotted circle under the pointer shows the real brush size; the status bar shows size, cursor position and shape dimensions
 
-On a phone, the tools show as icons. Tap **☰ Options** for colors, brush, sizes, fonts, zoom and canvas size.
+Phones get a compact layout: **✏️ ▾** opens the tools and **☰ ▾** opens the cat chooser, colors, brush, sizes, fonts, zoom and canvas size. The full toolbar shows on computers, or on a phone when the browser's *Desktop site* option is ticked. The 🖥 / 📱 button switches between the two layouts and remembers your choice. **📲 Install** appears when the browser allows installing the app.
 
 ## Files to upload to GitHub
 Upload all of these to the top level of the repo:
