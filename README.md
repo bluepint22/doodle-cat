@@ -43,4 +43,15 @@ Open the GitHub Pages link in the phone's browser, then:
 
 It opens full screen like a normal app and works offline once it has been opened.
 
-**Updating:** after uploading a new `index.html`, change `VERSION` in `sw.js` (e.g. `doodlecat-v2`) so installed phones pick up the new version.
+**Updating:** after uploading a new `index.html`, change `VERSION` in `sw.js` (e.g. `doodlecat-v5`) so installed phones pick up the new version.
+
+## Quick checklist (for faster readup)
+- [ ] **Single-file app**: all HTML, CSS, inline SVG icons, and JS live in `index.html` (no build step).
+- [ ] **PWA & offline cache**: bump `VERSION` in `sw.js` on every update so installed phones refresh.
+- [ ] **Orientation & splash**: keep `"orientation": "portrait"` in `manifest.json` and align `background_color` / `theme_color` with dark mode (`#19171e` / `#242029`) and `#splash`.
+- [ ] **Mobile text tool**: focus synchronously on `pointerdown` (no `e.preventDefault()` blocking focus), ignore `onViewportChange()` while `textBox` is open, keep `font-size >= 16px` on phones, and avoid auto-committing empty blur events.
+- [ ] **Free select + Fill**: `setTool()` preserves `sel` when switching to `fill`; `floodFillSel()` fills inside the lasso mask and saves undo snapshots in `sel.prev`.
+- [ ] **UI consistency**: use rounded inline SVG icons (`stroke-linecap="round"`, `stroke-linejoin="round"`), `Fredoka` + `Nunito` for UI, soft pill borders/shadows, and `#meow.show` for the speech bubble animation.
+- [ ] **Quick syntax check** before committing:
+  `python3 -c "import re,subprocess,json; [subprocess.run(['node','--check'],input=s,check=True) for s in re.findall(r'<script[^>]*>(.*?)</script>',open('index.html').read(),re.S)]; json.load(open('manifest.json'))" && node --check sw.js`
+

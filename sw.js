@@ -1,6 +1,6 @@
 // Doodle Cat service worker: keeps the app working offline once installed.
 // Bump VERSION whenever you upload a new index.html so phones pick up the update.
-const VERSION = 'doodlecat-v3';
+const VERSION = 'doodlecat-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
